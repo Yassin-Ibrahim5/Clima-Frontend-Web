@@ -1,9 +1,9 @@
 "use client"
 
-import ClimateMap from "@/components/ClimateMap";
+import InteractiveClimateMap from "@/components/climate-map-components/InteractiveClimateMap";
 
 export default function Home() {
     return (
-        <ClimateMap/>
+        <InteractiveClimateMap/>
     );
 }
