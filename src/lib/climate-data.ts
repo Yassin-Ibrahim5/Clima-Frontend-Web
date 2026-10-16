@@ -1,9 +1,9 @@
-import {ChartColumnBig, Cloud, LogOut, Map as MapIcon, RefreshCw, ShieldAlert, Upload, User} from "lucide-react";
+import {ChartColumnBig, Cloud, LogOut, Map as MapIcon, Scale, ShieldAlert, Upload, User} from "lucide-react";
 
 // List of arrays containing icons for main navigation, account navigation, and filter options
 export const MAIN_NAV = [
     {label: "Dashboard", href: "/dashboard", icon: ChartColumnBig},
-    {label: "Comparison", href: "/comparison", icon: RefreshCw},
+    {label: "Comparison", href: "/comparison", icon: Scale},
     {label: "Climate Profile", href: "/climate-profile", icon: Cloud},
     {label: "Interactive Map", href: "/", icon: MapIcon},
     {label: "Risk Map", href: "/risk-map", icon: ShieldAlert},

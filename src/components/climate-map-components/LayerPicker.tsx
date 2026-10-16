@@ -27,7 +27,7 @@ export function LayerPicker({
             <CardContent className="p-0">
                 <h2
                     id={titleId}
-                    className="mb-5 border-b border-white/80 pb-5 text-center font-['Outfit'] text-base font-medium text-white"
+                    className="mb-5 border-b border-white/80 pb-5 font-['Outfit'] text-base font-medium text-white"
                 >
                     Climate Map Layers
                 </h2>
