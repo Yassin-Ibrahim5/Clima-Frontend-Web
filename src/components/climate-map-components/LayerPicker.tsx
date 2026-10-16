@@ -48,7 +48,7 @@ export function LayerPicker({
                                 <RadioGroupItem
                                     id={itemId}
                                     value={layer.id}
-                                    className="m-1 size-6 shrink-0 border-[#6C737F] text-[#1B8354] shadow-none focus-visible:border-[#1B8354] focus-visible:ring-0 data-[state=checked]:border-[#1B8354] dark:bg-transparent [&_svg]:size-[18px] [&_svg]:fill-[#1B8354] [&_svg]:stroke-0"
+                                    className="m-1 size-6 shrink-0 border-[#6C737F] shadow-none"
                                 />
                                 {layer.label}
                             </Label>

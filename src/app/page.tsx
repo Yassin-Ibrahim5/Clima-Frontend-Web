@@ -4,6 +4,8 @@ import InteractiveClimateMap from "@/components/climate-map-components/Interacti
 
 export default function Home() {
     return (
-        <InteractiveClimateMap/>
+        <div className="ml-6">
+            <InteractiveClimateMap/>
+        </div>
     );
 }
