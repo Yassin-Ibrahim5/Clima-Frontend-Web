@@ -20,9 +20,9 @@ export default function RootLayout({children}: { children: React.ReactNode }) {
     return (
         <html
             lang="en"
-            className={`${outfit.className} min-h-screen bg-[linear-gradient(314deg,#99D3BB_0%,white_100%)] antialiased`}
+            className={`${outfit.className} min-h-screen max-w-screen bg-[linear-gradient(314deg,#99D3BB_0%,white_100%)] antialiased`}
         >
-        <body className="min-h-full flex flex-col">
+        <body className="min-h-full w-full flex flex-col">
         <SidebarProvider className="bg-transparent! lg:pl-26 [--sidebar-width:0px]">
             <AppSidebar/>
             <main className="flex-1 w-full min-h-screen bg-transparent! p-6">

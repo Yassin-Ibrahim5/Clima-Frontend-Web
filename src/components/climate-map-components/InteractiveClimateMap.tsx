@@ -1,9 +1,9 @@
 import React, {useState} from "react";
 import {Download} from "lucide-react";
 import {ActionButton} from "@/components/ActionButton";
-import {PageHeader} from "@/components/climate-map-components/PageHeader";
+import {PageHeader} from "@/components/PageHeader";
 import {FILTERS, LEGEND, MAP_LAYERS} from "@/lib/climate-data";
-import {FilterBar} from "@/components/climate-map-components/FilterBar";
+import {FilterBar} from "@/components/FilterBar";
 import Image from "next/image";
 import {LayerPicker} from "@/components/climate-map-components/LayerPicker";
 import {MapLegend} from "@/components/climate-map-components/MapLegend";
