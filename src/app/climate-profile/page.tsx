@@ -1,9 +1,10 @@
 import React from "react";
+import ClimateProfile from "@/components/climate-profile-components/ClimateProfile";
 
 export default function ClimateProfilePage() {
-  return (
-    <div>
-      <h1>Climate Profile</h1>
-    </div>
-  );
+    return (
+        <>
+            <ClimateProfile/>
+        </>
+    );
 }

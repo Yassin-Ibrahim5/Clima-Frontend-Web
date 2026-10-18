@@ -1,6 +1,6 @@
 import type { GovernorateRisk } from "@/lib/dashboard-data";
 import { Bar } from "./Bar";
-import { ChartCard } from "./ChartCard";
+import { ChartCard } from "../ChartCard";
 
 // Leaves room after the longest bar for its value label.
 const SCALE_MAX = 30;

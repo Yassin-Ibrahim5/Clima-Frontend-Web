@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import type { AlertItem, Severity } from "@/lib/dashboard-data";
 import { cn } from "@/lib/utils";
-import { PanelCard } from "./ChartCard";
+import { PanelCard } from "../ChartCard";
 
 const SEVERITY: Record<Severity, { label: string; className: string }> = {
     critical: { label: "Critical", className: "bg-red-200" },
