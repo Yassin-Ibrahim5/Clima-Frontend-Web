@@ -2,10 +2,10 @@
 
 import {ALERTS, CLIMATE_CHANGES, FILTERS, GOVERNORATE_RISKS, SECTOR_RISKS} from "@/lib/dashboard-data";
 import React, {useState} from "react";
-import {PageHeader} from "@/components/PageHeader";
-import {ActionButton} from "@/components/ActionButton";
+import {PageHeader} from "@/components/shared-components/PageHeader";
+import {ActionButton} from "@/components/shared-components/ActionButton";
 import {Download} from "lucide-react";
-import {FilterBar} from "@/components/FilterBar";
+import {FilterBar} from "@/components/shared-components/FilterBar";
 import {RiskLayersBySector} from "@/components/dashboard-components/RiskLayersBySector";
 import {PriorityGovernorates} from "@/components/dashboard-components/PriorityGovernorates";
 import {ClimateChanges} from "@/components/dashboard-components/ClimateChanges";

@@ -2,7 +2,7 @@ import type {Metadata} from "next";
 import {Outfit} from "next/font/google";
 import "./globals.css";
 import {SidebarProvider} from "@/components/ui/sidebar";
-import {AppSidebar} from "@/components/app-sidebar";
+import {AppSidebar} from "@/components/shared-components/app-sidebar";
 import React from "react";
 
 const outfit = Outfit({

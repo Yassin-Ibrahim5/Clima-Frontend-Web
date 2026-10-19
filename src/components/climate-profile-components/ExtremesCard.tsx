@@ -1,5 +1,5 @@
 import {Extreme} from "@/lib/climate-profile-data";
-import {ProfileCard} from "@/components/climate-profile-components/ProfileCard";
+import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import {StatTile} from "@/components/climate-profile-components/StatTile";
 
 export function ExtremesCard({ extremes }: { extremes: Extreme[] }) {

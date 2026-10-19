@@ -1,5 +1,5 @@
-import type {FilterConfig} from "@/components/FilterBar";
-import {FilterOption} from "@/components/FilterSelect";
+import type {FilterConfig} from "@/components/shared-components/FilterBar";
+import {FilterOption} from "@/components/shared-components/FilterSelect";
 
 export interface ChartSeries {
     key: string;

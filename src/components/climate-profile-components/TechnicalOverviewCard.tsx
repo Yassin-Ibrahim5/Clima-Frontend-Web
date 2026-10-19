@@ -1,4 +1,4 @@
-import {ProfileCard} from "@/components/climate-profile-components/ProfileCard";
+import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import {
     Table,
     TableBody,

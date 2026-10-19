@@ -1,8 +1,8 @@
 "use client";
 
 import {RefreshCw} from "lucide-react";
-import {ActionButton} from "@/components/ActionButton";
-import {FilterOption, FilterSelect} from "@/components/FilterSelect";
+import {ActionButton} from "@/components/shared-components/ActionButton";
+import {FilterOption, FilterSelect} from "@/components/shared-components/FilterSelect";
 import React from "react";
 import {cn} from "@/lib/utils";
 

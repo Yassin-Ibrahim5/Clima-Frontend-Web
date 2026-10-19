@@ -1,4 +1,4 @@
-import {FilterConfig} from "@/components/FilterBar";
+import {FilterConfig} from "@/components/shared-components/FilterBar";
 
 export type Tone = "success" | "warning" | "danger";
 export type Severity = "critical" | "moderate" | "low";

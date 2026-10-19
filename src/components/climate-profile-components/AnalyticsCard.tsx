@@ -1,5 +1,5 @@
 import {SeasonStat} from "@/lib/climate-profile-data";
-import {ProfileCard} from "@/components/climate-profile-components/ProfileCard";
+import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import {StatTile} from "@/components/climate-profile-components/StatTile";
 import {TrendingUp} from "lucide-react";
 

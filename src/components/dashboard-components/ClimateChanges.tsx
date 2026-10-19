@@ -1,7 +1,7 @@
 import { TrendingUp } from "lucide-react";
 import type { ClimateChange } from "@/lib/dashboard-data";
 import { Bar } from "./Bar";
-import { PanelCard } from "../ChartCard";
+import { PanelCard } from "../shared-components/ChartCard";
 
 export function ClimateChanges({ changes }: { changes: ClimateChange[] }) {
     return (

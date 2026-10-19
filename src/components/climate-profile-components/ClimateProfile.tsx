@@ -13,12 +13,12 @@ import {
     YEAR_OPTIONS
 } from "@/lib/climate-profile-data";
 import React, {useState} from "react";
-import {PageHeader} from "@/components/PageHeader";
-import {ActionButton} from "@/components/ActionButton";
+import {PageHeader} from "@/components/shared-components/PageHeader";
+import {ActionButton} from "@/components/shared-components/ActionButton";
 import {Download} from "lucide-react";
-import {FilterBar} from "@/components/FilterBar";
+import {FilterBar} from "@/components/shared-components/FilterBar";
 import {PeriodRange} from "@/components/climate-profile-components/PeriodRange";
-import {ProfileCard} from "@/components/climate-profile-components/ProfileCard";
+import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import {TemperatureLineChart} from "@/components/climate-profile-components/TemperatureLineChart";
 import {AnalyticsCard} from "@/components/climate-profile-components/AnalyticsCard";
 import {TechnicalOverviewCard} from "@/components/climate-profile-components/TechnicalOverviewCard";

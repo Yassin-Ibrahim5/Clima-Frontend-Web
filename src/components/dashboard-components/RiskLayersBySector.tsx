@@ -1,5 +1,5 @@
 import {SECTOR_AXIS_TICKS, type SectorRisk} from "@/lib/dashboard-data";
-import { ChartCard } from "../ChartCard";
+import { ChartCard } from "../shared-components/ChartCard";
 import {Bar} from "@/components/dashboard-components/Bar";
 
 const AXIS_MAX = SECTOR_AXIS_TICKS[SECTOR_AXIS_TICKS.length - 1];

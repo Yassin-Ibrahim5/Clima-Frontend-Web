@@ -1,6 +1,6 @@
 "use client";
 
-import {type FilterOption, FilterSelect} from "@/components/FilterSelect";
+import {type FilterOption, FilterSelect} from "@/components/shared-components/FilterSelect";
 
 const yearTriggerClass = "bg-background text-sm text-accent-foreground data-placeholder:text-accent-foreground dark:bg-background dark:hover:bg-background";
 
