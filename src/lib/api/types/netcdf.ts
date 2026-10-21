@@ -1,0 +1,93 @@
+export interface UploadNetcdfResponse {
+    status: "success";
+    /** Server-side name (with a hash) — pass this to `importNetcdf`. */
+    filename: string;
+    original_filename: string;
+    variables: string[];
+    dimensions: Record<string, number>;
+    coordinates: string[];
+}
+
+/** At least one of `filename`, `filenames` or `all: true` is required. */
+export type ImportNetcdfTarget =
+    | { filename: string }
+    | { filenames: string[] }
+    | { all: true };
+
+export type NetcdfAggregation = "mean" | "sum";
+
+export interface ImportNetcdfOptions {
+    /** Simulate without writing to the DB; returns a plan. Default false. */
+    dry_run?: boolean;
+    /** Auto-detected from scenario/year when omitted. */
+    target?: "historical" | "future";
+    /** Default "monthly" ("daily" is future only). */
+    resolution?: "monthly" | "daily";
+    /** Filter by `ClimateVariable.code`. */
+    variables?: string[];
+    /** File variable name → DB code, e.g. { t2m: "TMP" }. */
+    variable_map?: Record<string, string>;
+    agg?: NetcdfAggregation | Record<string, NetcdfAggregation>;
+    /** Default true. */
+    replace?: boolean;
+    /** Default true. */
+    auto_create_variables?: boolean;
+    max_distance_deg?: number;
+    /** Default false. */
+    delete_after?: boolean;
+    source?: string;
+    /** Historical only. Default "imported". */
+    data_mode?: string;
+    // Future only
+    scenario?: string;
+    scenario_family?: string;
+    model_name?: string;
+    ensemble_member?: string;
+    /** Default "nearest-grid". */
+    method?: string;
+    /** Default "raw". */
+    data_quality?: string;
+}
+
+export type ImportNetcdfRequest = ImportNetcdfTarget & ImportNetcdfOptions;
+
+export interface ImportNetcdfVariableResult {
+    file_var: string;
+    code: string;
+    file_unit: string;
+    db_unit: string;
+    agg: string;
+    created: boolean;
+}
+
+export interface ImportNetcdfFileResult {
+    filename: string;
+    status: string;
+    target: "historical" | "future";
+    resolution: string;
+    time_kind: string;
+    years: number[];
+    governorates_used: number;
+    governorates_skipped_outside_grid: string[];
+    variables: ImportNetcdfVariableResult[];
+    unmatched_file_variables: string[];
+    metadata_used: {
+        scenario: string | null;
+        model_name: string | null;
+        ensemble_member: string;
+        source: string;
+        data_mode: string;
+    };
+    warnings: string[];
+    rows_processed: number;
+    incomplete_periods_dropped: number;
+    /** Shape not documented. */
+    governorates_without_data: Record<string, unknown>;
+}
+
+export interface ImportNetcdfResponse {
+    status: "success" | "partial" | "dry_run" | "error";
+    files: number;
+    rows_processed: number;
+    results: ImportNetcdfFileResult[];
+}

@@ -4,6 +4,7 @@ import "./globals.css";
 import {SidebarProvider} from "@/components/ui/sidebar";
 import {AppSidebar} from "@/components/shared-components/app-sidebar";
 import React from "react";
+import {QueryProvider} from "@/components/shared-components/query-provider";
 
 const outfit = Outfit({
     variable: "--font-outfit",
@@ -26,7 +27,9 @@ export default function RootLayout({children}: { children: React.ReactNode }) {
         <SidebarProvider className="bg-transparent! lg:pl-26 [--sidebar-width:0px]">
             <AppSidebar/>
             <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
-                {children}
+                <QueryProvider>
+                    {children}
+                </QueryProvider>
             </main>
         </SidebarProvider>
         </body>
