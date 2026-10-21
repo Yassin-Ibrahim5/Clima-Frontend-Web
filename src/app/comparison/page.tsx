@@ -1,9 +1,6 @@
 import React from "react";
+import ClimateComparisons from "@/components/climate-comparison-components/ClimateComparisons";
 
 export default function ComparisonPage() {
-  return (
-    <div>
-      <h1>Comparison</h1>
-    </div>
-  );
+    return <ClimateComparisons/>;
 }

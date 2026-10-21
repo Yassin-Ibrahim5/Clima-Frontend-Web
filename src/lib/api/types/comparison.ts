@@ -167,9 +167,9 @@ export interface CompareResponse {
     /** Always false for temperature variables. */
     percentage_change_available: boolean;
     baseline_index: number;
-    notes: string[];
+    notes?: string[];
     sides: CompareSideResult[];
-    warnings: string[];
+    warnings?: string[];
 }
 
 // ---- 7.3 Options ----------------------------------------------------------
