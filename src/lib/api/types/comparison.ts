@@ -1,4 +1,4 @@
-import type {GovernorateRef, MonthParam, SeriesPoint, VariableRef, YearPair,} from "./common";
+import type {GovernorateRef, MonthParam, SeriesPoint, VariableRef, YearPair} from "./common";
 import type {FutureScenario} from "./climate";
 
 // ---- 7.1 Legacy comparison (GET /climate-comparison/) -------------------
@@ -111,26 +111,34 @@ export interface CompareSeriesPoint extends SeriesPoint {
     months_covered: number;
 }
 
+export interface CompareEnsembleModel {
+    model_name: string;
+    average: number;
+    count: number;
+}
+
 /**
- * Present on a future side when `model_name` is omitted. The docs list
- * `model_count`, `mean`, `min`, `max` and per-model averages, but not the
- * exact key for the latter — refine once you see a real response.
+ * Present on a future side when `model_name` is omitted.
  */
 export interface CompareEnsemble {
     model_count: number;
     mean: number;
     min: number;
     max: number;
-
+    models?: CompareEnsembleModel[];
     [key: string]: unknown;
+}
+
+export interface CompareDifferenceRange {
+    min: number;
+    max: number;
 }
 
 export interface CompareVsBaseline {
     difference: number;
     /** Always null for temperature variables. */
     percentage_change: number | null;
-    /** Shape not documented. */
-    difference_range: unknown;
+    difference_range?: CompareDifferenceRange | null;
     /** 12 monthly differences (Jan = index 0). */
     climatology_difference: (number | null)[];
 }
@@ -167,9 +175,9 @@ export interface CompareResponse {
     /** Always false for temperature variables. */
     percentage_change_available: boolean;
     baseline_index: number;
-    notes: string[];
+    notes?: string[];
     sides: CompareSideResult[];
-    warnings: string[];
+    warnings?: string[];
 }
 
 // ---- 7.3 Options ----------------------------------------------------------
