@@ -7,12 +7,17 @@ export interface FilterOption {
     label: string;
 }
 
-export interface FilterSelectProps {
+export interface FilterConfig {
     id: string;
     label: string;
-    options: FilterOption[];
-    value?: string | null;
-    onValueChange: (id: string, value: string | null) => void;
+    options?: FilterOption[];
+    disabled?: boolean;
+}
+
+interface FilterSelectProps extends FilterConfig {
+    value: string;
+    onValueChange: (id: string, value: string) => void;
+    /** Overrides for the trigger (e.g. a different background or text size). */
     triggerClassName?: string;
 }
 
@@ -20,25 +25,36 @@ export function FilterSelect({
                                  id,
                                  label,
                                  options = [],
+                                 disabled,
                                  value,
                                  onValueChange,
-                                 triggerClassName: triggerClassName,
+                                 triggerClassName,
                              }: FilterSelectProps) {
-    const hasOptions = options && options.length > 0;
     return (
-        <Select disabled={!hasOptions} name={id} value={value || ""} onValueChange={(v) => onValueChange(id, v)}>
+        <Select
+            name={id}
+            items={options}
+            disabled={disabled}
+            // Base UI uses `null` for "nothing selected" and may emit `null` on change.
+            value={value || null}
+            onValueChange={(v: string | null) => onValueChange(id, v ?? "")}
+        >
             <SelectTrigger
                 aria-label={label}
-                className={cn(`h-10 w-full rounded-2xl border-gray-500 bg-gray-50 px-3 py-2 text-sm text-gray-950 shadow-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-[#1F9261] focus-visible:ring-offset-2 data-[size=default]:h-10 data-[placeholder]:text-gray-950`, triggerClassName)}>
-                <SelectValue placeholder={hasOptions ? label : "No options available"}/>
+                className={cn(
+                    "h-10 w-full rounded-2xl border-gray-500 bg-gray-50 px-3 py-2 text-xs text-gray-950 shadow-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 data-[size=default]:h-10 data-placeholder:text-gray-950 dark:bg-gray-50 dark:hover:bg-gray-50",
+                    triggerClassName
+                )}
+            >
+                <SelectValue placeholder={label} />
             </SelectTrigger>
             <SelectContent>
-                {options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                {options.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
                     </SelectItem>
                 ))}
             </SelectContent>
         </Select>
-    )
+    );
 }

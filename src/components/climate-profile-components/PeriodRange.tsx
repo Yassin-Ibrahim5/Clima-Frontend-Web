@@ -1,6 +1,7 @@
 "use client";
 
 import {type FilterOption, FilterSelect} from "@/components/shared-components/FilterSelect";
+import {cn} from "@/lib/utils";
 
 const yearTriggerClass = "bg-background text-sm text-accent-foreground data-placeholder:text-accent-foreground dark:bg-background dark:hover:bg-background";
 
@@ -11,11 +12,12 @@ interface PeriodRangeProps {
     to?: string | null;
     options: FilterOption[];
     onChange: (part: "from" | "to", value: string | null) => void;
+    className?: string;
 }
 
-export function PeriodRange({id, label, from, to, options, onChange}: PeriodRangeProps) {
+export function PeriodRange({id, label, from, to, options, onChange, className}: PeriodRangeProps) {
     return (
-        <div className="flex w-full flex-col gap-2.5 sm:w-96">
+        <div className={cn("flex w-full flex-col gap-2.5 sm:w-96", className)}>
             <span className="text-base leading-6 text-gray-950">
                 {label}
             </span>
@@ -28,16 +30,16 @@ export function PeriodRange({id, label, from, to, options, onChange}: PeriodRang
                     onValueChange={(_, v) => onChange("from", v)}
                     triggerClassName={yearTriggerClass}
                 />
+                <span className="text-xs leading-5 text-gray-950">To</span>
+                <FilterSelect
+                    id={`${id}To`}
+                    label={`${label} end year`}
+                    options={options}
+                    value={to}
+                    onValueChange={(_, v) => onChange("to", v)}
+                    triggerClassName={yearTriggerClass}
+                />
             </div>
-            <span className="text-xs leading-5 text-gray-950">To</span>
-            <FilterSelect
-                id={`${id}To`}
-                label={`${label} end year`}
-                options={options}
-                value={to}
-                onValueChange={(_, v) => onChange("to", v)}
-                triggerClassName={yearTriggerClass}
-            />
         </div>
     );
 }

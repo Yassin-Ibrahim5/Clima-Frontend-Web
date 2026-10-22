@@ -24,18 +24,22 @@ export function ChartKey({series}: { series: ChartSeries[] }) {
     );
 }
 
-interface TemperatureLineChartProps<T extends Record<string, string | number>> {
+interface TemperatureLineChartProps<T extends Record<string, string | number | null>> {
     data: T[];
     xKey: Extract<keyof T, string>;
     series: ChartSeries[];
     showKey?: boolean;
+    yDomain?: [number, number];
+    yTicks?: number[];
 }
 
-export function TemperatureLineChart<T extends Record<string, string | number>>({
+export function TemperatureLineChart<T extends Record<string, string | number | null>>({
                                                                                     data,
                                                                                     xKey,
                                                                                     series,
-                                                                                    showKey
+                                                                                    showKey,
+                                                                                    yDomain = [0, 40],
+                                                                                    yTicks = Y_TICKS,
                                                                                 }: TemperatureLineChartProps<T>) {
     const config: ChartConfig = Object.fromEntries(series.map((s) => [s.key, {label: s.label, color: s.color}]));
 
@@ -46,8 +50,8 @@ export function TemperatureLineChart<T extends Record<string, string | number>>(
                     <CartesianGrid vertical={false} stroke="var(--border)"/>
                     <XAxis dataKey={xKey} tickLine={false} axisLine={false} tickMargin={12} tick={tick}/>
                     <YAxis
-                        domain={[0, 40]}
-                        ticks={Y_TICKS}
+                        domain={yDomain}
+                        ticks={yTicks}
                         width={32}
                         tickLine={false}
                         axisLine={false}
@@ -58,9 +62,10 @@ export function TemperatureLineChart<T extends Record<string, string | number>>(
                         <Line key={s.key}
                               type="monotone"
                               dataKey={s.key}
-                              stroke={`var(--${s.key})`}
+                              stroke={`var(--color-${s.key})`}
                               strokeWidth={2}
-                              dot={false}/>
+                              dot={false}
+                              connectNulls={false}/>
                     ))}
                 </LineChart>
             </ChartContainer>
