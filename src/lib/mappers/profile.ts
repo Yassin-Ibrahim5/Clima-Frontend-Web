@@ -57,6 +57,18 @@ export const toVariableOptions = (ref: ProfileReference): FilterOption[] =>
 export const toScenarioOptions = (ref: ProfileReference): FilterOption[] =>
     ref.scenarios.map((s) => ({ value: s, label: s }));
 
+export type YearRanges = NonNullable<ProfileReference["year_ranges"]>;
+
+/** Used when the backend doesn't send `year_ranges`. These are guesses — adjust to your data. */
+const FALLBACK_YEAR_RANGES: YearRanges = {
+    historical: { min: 1991, max: 2024 },
+    future: { min: 2025, max: 2100 },
+};
+
+export const yearRangesOf = (ref?: ProfileReference): YearRanges =>
+    ref?.year_ranges ?? FALLBACK_YEAR_RANGES;
+
+
 export const toYearOptions = (range: YearRange | undefined): FilterOption[] =>
     range
         ? Array.from({ length: range.max - range.min + 1 }, (_, i) => {

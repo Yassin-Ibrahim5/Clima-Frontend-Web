@@ -4,7 +4,7 @@ export interface ProfileReference {
     governorates: GovernorateRef[];
     variables: VariableRef[];
     scenarios: string[];
-    year_ranges: {
+    year_ranges?: {
         historical: YearRange;
         future: YearRange;
     };
