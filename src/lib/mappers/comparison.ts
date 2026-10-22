@@ -1,36 +1,34 @@
 import type {FilterOption} from "@/components/shared-components/FilterSelect";
 import type {
+    CompareOptions,
     CompareRequest,
     CompareResponse,
     CompareSide,
     CompareSource,
     MonthParam,
     ProfileReference,
-    YearRange,
 } from "@/lib/api";
-import type {ChartSeries} from "@/lib/climate-profile-data";
-import {toScenarioOptions, toYearOptions} from "@/lib/mappers/profile";
+import {SIDE_COLORS} from "@/lib/climate-comparison-data";
+import {toScenarioOptions} from "@/lib/mappers/profile";
 
-export type ComparisonType = "periods" | "governorates";
+export type PresetType = "periods" | "govs" | "hist-fut" | "scen" | "months";
 
-export type ComparisonFilters = {
+export interface ComparisonSideForm {
+    id: string;
+    label: string;
+    source: CompareSource;
+    governorate: string; // empty means inherit global default
+    startYear: number;
+    endYear: number;
+    month: string; // "" means inherit global month, "all", or "1".."12"
+    scenario: string; // for future sides
+}
+
+export interface ComparisonGlobalSettings {
+    variable: string;
     governorate: string;
-    secondGovernorate: string;
-    climateMetric: string;
-    scenario: string;
     month: string;
-    comparisonType: ComparisonType;
-};
-
-export type ComparisonPeriodsState = {
-    first: { from: string; to: string };
-    second: { from: string; to: string };
-};
-
-export const DEFAULT_COMPARISON_PERIODS: ComparisonPeriodsState = {
-    first: {from: "1991", to: "2020"},
-    second: {from: "2041", to: "2060"},
-};
+}
 
 export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const MONTH_LONG = [
@@ -38,244 +36,439 @@ export const MONTH_LONG = [
     "July", "August", "September", "October", "November", "December",
 ];
 
-const fmt = (n: number | null | undefined, digits = 1) =>
+export const fmt = (n: number | null | undefined, digits = 2) =>
     n == null ? "—" : n.toFixed(digits);
 
-const withUnit = (n: number | null | undefined, unit: string, digits = 1) => {
+export const withUnit = (n: number | null | undefined, unit: string, digits = 2) => {
     if (n == null) return "—";
     return /^[°%]/.test(unit) ? `${fmt(n, digits)}${unit}` : `${fmt(n, digits)} ${unit}`;
 };
 
-export type ComparisonOverviewRow = {
-    label: string;
-    average: string;
-    minimum: string;
-    maximum: string;
-    records: string;
+export const signed = (n: number | null | undefined, unit = "", digits = 2) => {
+    if (n == null) return "—";
+    const prefix = n > 0 ? "+" : "";
+    return /^[°%]/.test(unit)
+        ? `${prefix}${fmt(n, digits)}${unit}`
+        : `${prefix}${fmt(n, digits)}${unit ? ` ${unit}` : ""}`;
 };
 
-export type ComparisonChartPoint = {
-    month: string;
-    first: number | null;
-    second: number | null;
-};
+let sideIdCounter = 0;
+export function createSideId(): string {
+    sideIdCounter += 1;
+    return `side_${Date.now()}_${sideIdCounter}`;
+}
 
-export function toAllYearOptions(ref: ProfileReference | undefined): FilterOption[] {
-    if (!ref) return [];
-    const hist = ref.year_ranges?.historical;
-    const future = ref.year_ranges?.future;
-    const min = Math.min(hist?.min ?? Infinity, future?.min ?? Infinity);
-    const max = Math.max(hist?.max ?? -Infinity, future?.max ?? -Infinity);
-    if (!Number.isFinite(min) || !Number.isFinite(max)) {
-        return toYearOptions(hist ?? future);
+export function createDefaultSide(
+    partial?: Partial<ComparisonSideForm>
+): ComparisonSideForm {
+    return {
+        id: createSideId(),
+        label: "",
+        source: "historical",
+        governorate: "",
+        startYear: 1991,
+        endYear: 2020,
+        month: "",
+        scenario: "SSP2-4.5",
+        ...partial,
+    };
+}
+
+export function generatePresetSides(
+    preset: PresetType,
+    ref?: ProfileReference,
+    options?: CompareOptions
+): ComparisonSideForm[] {
+    const scens = ref?.scenarios?.length
+        ? ref.scenarios
+        : options?.future_combinations?.map((c) => c.scenario).filter(Boolean) ?? [];
+    const scen1 = scens[0] || "SSP2-4.5";
+    const scen2 = scens[1] || "SSP5-8.5";
+
+    const govs = ref?.governorates ?? [];
+    const findGov = (code: string) => govs.find((g) => g.code.toLowerCase() === code.toLowerCase());
+
+    const gov1 = findGov("cairo") || govs[0] || {code: "cairo", name_en: "Cairo"};
+    const gov2 = findGov("giza") || govs[1] || {code: "giza", name_en: "Giza"};
+    const gov3 = findGov("alexandria") || govs[2] || {code: "alexandria", name_en: "Alexandria"};
+
+    const histMin = ref?.year_ranges?.historical?.min ?? 1991;
+    const histMax = ref?.year_ranges?.historical?.max ?? 2020;
+    const futMin = ref?.year_ranges?.future?.min ?? 2041;
+    const futMax = ref?.year_ranges?.future?.max ?? 2060;
+
+    switch (preset) {
+        case "periods":
+            return [
+                createDefaultSide({
+                    label: "1991–2020",
+                    source: "historical",
+                    startYear: Math.max(histMin, 1991),
+                    endYear: Math.min(histMax, 2020),
+                }),
+                createDefaultSide({
+                    label: "2021–2024",
+                    source: "historical",
+                    startYear: 2021,
+                    endYear: 2024,
+                }),
+            ];
+
+        case "govs":
+            return [
+                createDefaultSide({
+                    governorate: gov1.code,
+                    label: gov1.name_en || "Cairo",
+                    source: "historical",
+                    startYear: 1991,
+                    endYear: 2020,
+                }),
+                createDefaultSide({
+                    governorate: gov2.code,
+                    label: gov2.name_en || "Giza",
+                    source: "historical",
+                    startYear: 1991,
+                    endYear: 2020,
+                }),
+                createDefaultSide({
+                    governorate: gov3.code,
+                    label: gov3.name_en || "Alexandria",
+                    source: "historical",
+                    startYear: 1991,
+                    endYear: 2020,
+                }),
+            ];
+
+        case "hist-fut":
+            return [
+                createDefaultSide({
+                    label: "Historical 1991–2020",
+                    source: "historical",
+                    startYear: 1991,
+                    endYear: 2020,
+                }),
+                createDefaultSide({
+                    label: `Future 2041–2060 (${scen1})`,
+                    source: "future",
+                    startYear: futMin,
+                    endYear: futMax,
+                    scenario: scen1,
+                }),
+            ];
+
+        case "scen":
+            return [
+                createDefaultSide({
+                    label: scen1,
+                    source: "future",
+                    startYear: futMin,
+                    endYear: futMax,
+                    scenario: scen1,
+                }),
+                createDefaultSide({
+                    label: scen2,
+                    source: "future",
+                    startYear: futMin,
+                    endYear: futMax,
+                    scenario: scen2,
+                }),
+            ];
+
+        case "months":
+            return [
+                createDefaultSide({
+                    label: "January",
+                    source: "historical",
+                    startYear: 1991,
+                    endYear: 2020,
+                    month: "1",
+                }),
+                createDefaultSide({
+                    label: "July",
+                    source: "historical",
+                    startYear: 1991,
+                    endYear: 2020,
+                    month: "7",
+                }),
+            ];
     }
-    return toYearOptions({min, max});
 }
 
 export function toComparisonScenarioOptions(ref: ProfileReference | undefined): FilterOption[] {
     return ref ? toScenarioOptions(ref) : [];
 }
 
-function clampYear(year: number, range: YearRange | undefined, fallback: number) {
-    if (!range) return fallback;
-    return Math.min(range.max, Math.max(range.min, year));
-}
-
-export function defaultComparisonPeriods(ref: ProfileReference): ComparisonPeriodsState {
-    const hist = ref.year_ranges?.historical;
-    const future = ref.year_ranges?.future;
-    return {
-        first: {
-            from: String(clampYear(1991, hist, hist?.min ?? 1991)),
-            to: String(clampYear(2020, hist, hist?.max ?? 2020)),
-        },
-        second: {
-            from: String(clampYear(2041, future ?? hist, future?.min ?? 2041)),
-            to: String(clampYear(2060, future ?? hist, future?.max ?? 2060)),
-        },
-    };
-}
-
-function parseYearPair(from: string, to: string, label: string): [number, number] | string {
-    const start = Number(from);
-    const end = Number(to);
-    if (!Number.isFinite(start) || !Number.isFinite(end)) {
-        return `${label}: choose a start and end year.`;
-    }
-    if (start > end) {
-        return `${label}: start year cannot be greater than end year.`;
-    }
-    return [start, end];
-}
-
-function inferSource(
-    start: number,
-    end: number,
-    scenario: string,
-    ranges: ProfileReference["year_ranges"] | undefined,
-): CompareSource | string {
-    const histMax = ranges?.historical?.max;
-    const futureMin = ranges?.future?.min ?? 2015;
-    const looksFuture = start >= futureMin && (histMax == null || start > histMax || end > histMax);
-
-    if (looksFuture) {
-        if (!scenario) {
-            return "Select a scenario to compare future years.";
-        }
-        return "future";
-    }
-    return "historical";
-}
-
 export function toCompareRequest(
-    filters: ComparisonFilters,
-    periods: ComparisonPeriodsState,
-    ref: ProfileReference | undefined,
+    global: ComparisonGlobalSettings,
+    sides: ComparisonSideForm[]
 ): CompareRequest | {error: string} {
-    if (!filters.governorate) return {error: "Choose a governorate."};
-    if (!filters.climateMetric) return {error: "Choose a climate variable."};
-
-    const month: MonthParam = filters.month === "all" || filters.month === ""
-        ? "all"
-        : Number(filters.month);
-
-    if (filters.comparisonType === "governorates") {
-        if (!filters.secondGovernorate) return {error: "Choose a second governorate."};
-        if (filters.secondGovernorate === filters.governorate) {
-            return {error: "Choose two different governorates."};
-        }
-        const years = parseYearPair(periods.first.from, periods.first.to, "Period");
-        if (typeof years === "string") return {error: years};
-
-        const source = inferSource(years[0], years[1], filters.scenario, ref?.year_ranges);
-        if (source !== "historical" && source !== "future") return {error: source};
-
-        const shared: Pick<CompareSide, "source" | "years" | "scenario"> = {
-            source,
-            years,
-            ...(source === "future" ? {scenario: filters.scenario} : {}),
-        };
-
-        return {
-            variable: filters.climateMetric,
-            month,
-            sides: [
-                {label: "First governorate", governorate: filters.governorate, ...shared},
-                {label: "Second governorate", governorate: filters.secondGovernorate, ...shared},
-            ],
-        };
+    if (!global.variable) {
+        return {error: "Please choose a climate variable."};
+    }
+    if (sides.length < 2) {
+        return {error: "At least 2 comparison sides are required."};
+    }
+    if (sides.length > 8) {
+        return {error: "A maximum of 8 comparison sides is supported."};
     }
 
-    const firstYears = parseYearPair(periods.first.from, periods.first.to, "First period");
-    if (typeof firstYears === "string") return {error: firstYears};
-    const secondYears = parseYearPair(periods.second.from, periods.second.to, "Second period");
-    if (typeof secondYears === "string") return {error: secondYears};
+    for (let i = 0; i < sides.length; i++) {
+        const s = sides[i];
+        const sideName = s.label || `Side ${i + 1}`;
+        if (!Number.isFinite(s.startYear) || !Number.isFinite(s.endYear)) {
+            return {error: `${sideName}: Please provide valid start and end years.`};
+        }
+        if (s.startYear > s.endYear) {
+            return {error: `${sideName}: Start year (${s.startYear}) cannot be greater than end year (${s.endYear}).`};
+        }
+        if (s.source === "future" && !s.scenario) {
+            return {error: `${sideName}: Scenario is required for future projections.`};
+        }
+    }
 
-    const firstSource = inferSource(firstYears[0], firstYears[1], filters.scenario, ref?.year_ranges);
-    if (firstSource !== "historical" && firstSource !== "future") return {error: firstSource};
-    const secondSource = inferSource(secondYears[0], secondYears[1], filters.scenario, ref?.year_ranges);
-    if (secondSource !== "historical" && secondSource !== "future") return {error: secondSource};
+    const globalMonth: MonthParam =
+        global.month === "all" || global.month === "" ? "all" : Number(global.month);
 
-    const side = (
-        label: string,
-        years: [number, number],
-        source: CompareSource,
-    ): CompareSide => ({
-        label,
-        source,
-        governorate: filters.governorate,
-        years,
-        ...(source === "future" ? {scenario: filters.scenario} : {}),
+    const payloadSides: CompareSide[] = sides.map((s, index) => {
+        const sideObj: CompareSide = {
+            source: s.source,
+            years: [Number(s.startYear), Number(s.endYear)],
+        };
+
+        if (s.label.trim()) {
+            sideObj.label = s.label.trim();
+        } else {
+            sideObj.label = index === 0 ? "Baseline" : `Side ${index + 1}`;
+        }
+
+        if (s.governorate) {
+            sideObj.governorate = s.governorate;
+        }
+
+        if (s.month !== "") {
+            sideObj.month = s.month === "all" ? "all" : Number(s.month);
+        }
+
+        if (s.source === "future") {
+            sideObj.scenario = s.scenario;
+        }
+
+        // Note: model_name, data_source, and data_mode are omitted as requested!
+        return sideObj;
     });
 
-    return {
-        variable: filters.climateMetric,
-        month,
-        sides: [
-            side("First Period", firstYears, firstSource),
-            side("Second Period", secondYears, secondSource),
-        ],
+    const req: CompareRequest = {
+        variable: global.variable,
+        month: globalMonth,
+        sides: payloadSides,
     };
+
+    if (global.governorate) {
+        req.governorate = global.governorate;
+    }
+
+    return req;
 }
 
-export function toComparisonChart(
-    data: CompareResponse,
-): {points: ComparisonChartPoint[]; series: ChartSeries[]; xKey: "month"; title: string; description: string} {
-    const [a, b] = data.sides;
-    const points: ComparisonChartPoint[] = MONTH_SHORT.map((month, i) => ({
-        month,
-        first: a?.climatology?.[i] ?? null,
-        second: b?.climatology?.[i] ?? null,
-    }));
-
-    const series: ChartSeries[] = [
-        {key: "first", label: a?.label ?? "First", color: "var(--color-emerald-600)"},
-        {key: "second", label: b?.label ?? "Second", color: "var(--color-red-500)"},
-    ];
-
-    const metric = data.variable.name_en || "value";
-    const monthLabel = data.month === "all" || data.month == null
-        ? "per month"
-        : `in ${MONTH_LONG[Number(data.month) - 1] ?? `month ${data.month}`}`;
-
-    return {
-        points,
-        series,
-        xKey: "month",
-        title: `Average ${metric.toLowerCase()} ${monthLabel}`,
-        description: `${a?.label ?? "First"} — ${b?.label ?? "Second"}`,
-    };
+export interface ComparisonSeriesMetadata {
+    key: string;
+    label: string;
+    color: string;
+    source: CompareSource;
+    isBaseline: boolean;
 }
 
-export function toComparisonRows(data: CompareResponse): ComparisonOverviewRow[] {
-    const {unit} = data.variable;
-    return data.sides.map((side) => ({
-        label: side.label,
-        average: withUnit(side.average, unit),
-        minimum: withUnit(side.minimum, unit),
-        maximum: withUnit(side.maximum, unit),
-        records: side.count == null ? "—" : String(side.count),
+export function toAnnualSeriesChartData(data: CompareResponse): {
+    points: Array<Record<string, number | null | string>>;
+    series: ComparisonSeriesMetadata[];
+} {
+    const years = Array.from(
+        new Set(data.sides.flatMap((s) => (s.series ?? []).map((p) => p.year)))
+    ).sort((a, b) => a - b);
+
+    const points = years.map((year) => {
+        const row: Record<string, number | null | string> = {year: String(year)};
+        data.sides.forEach((s, idx) => {
+            const pt = s.series?.find((p) => p.year === year);
+            row[`side_${idx}`] = pt != null ? pt.average : null;
+        });
+        return row;
+    });
+
+    const series = data.sides.map((s, idx) => ({
+        key: `side_${idx}`,
+        label: s.label,
+        color: SIDE_COLORS[idx % SIDE_COLORS.length],
+        source: s.source,
+        isBaseline: idx === data.baseline_index,
     }));
+
+    return {points, series};
+}
+
+export function toMonthlyClimatologyChartData(data: CompareResponse): {
+    points: Array<Record<string, number | null | string>>;
+    series: ComparisonSeriesMetadata[];
+} {
+    const points = MONTH_SHORT.map((month, i) => {
+        const row: Record<string, number | null | string> = {month};
+        data.sides.forEach((s, idx) => {
+            row[`side_${idx}`] = s.climatology?.[i] ?? null;
+        });
+        return row;
+    });
+
+    const series = data.sides.map((s, idx) => ({
+        key: `side_${idx}`,
+        label: s.label,
+        color: SIDE_COLORS[idx % SIDE_COLORS.length],
+        source: s.source,
+        isBaseline: idx === data.baseline_index,
+    }));
+
+    return {points, series};
+}
+
+export function toMonthlyDifferenceChartData(data: CompareResponse): {
+    points: Array<Record<string, number | null | string>>;
+    series: ComparisonSeriesMetadata[];
+} {
+    const nonBaseline = data.sides
+        .map((s, idx) => ({side: s, originalIndex: idx}))
+        .filter((item) => item.originalIndex !== data.baseline_index);
+
+    const points = MONTH_SHORT.map((month, i) => {
+        const row: Record<string, number | null | string> = {month};
+        nonBaseline.forEach(({side, originalIndex}) => {
+            row[`side_${originalIndex}`] = side.vs_baseline?.climatology_difference?.[i] ?? null;
+        });
+        return row;
+    });
+
+    const series = nonBaseline.map(({side, originalIndex}) => ({
+        key: `side_${originalIndex}`,
+        label: `${side.label} vs Baseline`,
+        color: SIDE_COLORS[originalIndex % SIDE_COLORS.length],
+        source: side.source,
+        isBaseline: false,
+    }));
+
+    return {points, series};
+}
+
+export interface EnhancedComparisonRow {
+    index: number;
+    label: string;
+    isBaseline: boolean;
+    color: string;
+    source: CompareSource;
+    governorate: string;
+    years: string;
+    month: string;
+    average: number;
+    averageFormatted: string;
+    count: number;
+    minFormatted: string;
+    maxFormatted: string;
+    trendPerDecade: number | null;
+    trendFormatted: string;
+    difference: number | null;
+    differenceFormatted: string;
+    percentageChange: number | null;
+    percentageFormatted: string;
+    differenceRange: string;
+    ensembleCount: string;
+    ensemble?: CompareResponse["sides"][number]["ensemble"];
+}
+
+export function toEnhancedComparisonRows(data: CompareResponse): EnhancedComparisonRow[] {
+    const unit = data.variable.unit || "";
+    return data.sides.map((side, i) => {
+        const vb = side.vs_baseline;
+        const ens = side.ensemble;
+        const isBaseline = i === data.baseline_index;
+        const color = SIDE_COLORS[i % SIDE_COLORS.length];
+
+        const gov = side.governorate?.name_en || side.governorate?.name_ar || side.governorate?.code || "—";
+        const years = `${side.start_year}–${side.end_year}`;
+        const monthStr =
+            side.month === "all" || side.month == null
+                ? "All"
+                : (MONTH_SHORT[Number(side.month) - 1] ?? String(side.month));
+
+        const diffRange = vb?.difference_range;
+        const diffRangeStr =
+            diffRange && typeof diffRange === "object" && "min" in diffRange && "max" in diffRange
+                ? `${fmt((diffRange as {min: number; max: number}).min)} → ${fmt((diffRange as {min: number; max: number}).max)}`
+                : "—";
+
+        return {
+            index: i,
+            label: side.label,
+            isBaseline,
+            color,
+            source: side.source,
+            governorate: gov,
+            years,
+            month: monthStr,
+            average: side.average,
+            averageFormatted: withUnit(side.average, unit),
+            count: side.count,
+            minFormatted: withUnit(side.minimum, unit),
+            maxFormatted: withUnit(side.maximum, unit),
+            trendPerDecade: side.trend_per_decade,
+            trendFormatted: signed(side.trend_per_decade, unit ? `${unit}/dec` : "/dec"),
+            difference: vb?.difference ?? null,
+            differenceFormatted: vb ? signed(vb.difference, unit) : "—",
+            percentageChange: vb?.percentage_change ?? null,
+            percentageFormatted: vb && vb.percentage_change != null ? signed(vb.percentage_change, "%") : "—",
+            differenceRange: diffRangeStr,
+            ensembleCount: ens ? `${ens.model_count} models` : "—",
+            ensemble: ens,
+        };
+    });
 }
 
 export function buildComparisonSummary(data: CompareResponse): string {
     const base = data.sides[data.baseline_index] ?? data.sides[0];
-    const other = data.sides.find((_, i) => i !== (data.baseline_index ?? 0)) ?? data.sides[1];
-    if (!base || !other) return "Select at least two sides to compare.";
+    if (!base) return "Select at least two sides to compare.";
 
     const unit = data.variable.unit || "";
-    const vs = other.vs_baseline;
-    const scenario = other.scenario ?? base.scenario;
+    const otherSides = data.sides.filter((_, i) => i !== data.baseline_index);
+    if (!otherSides.length) return "Add more sides to see comparative analytics.";
 
-    if (base.average == null || other.average == null || vs?.difference == null) {
-        return `No overlapping data for ${base.label} and ${other.label}. Try different years, a different month, or another scenario.`;
-    }
+    const parts: string[] = [];
+    const metricName = data.variable.name_en || data.variable.code;
 
-    const direction = vs.difference >= 0 ? "higher" : "lower";
-    const abs = withUnit(Math.abs(vs.difference), unit, 2);
-    let text = scenario
-        ? `Under ${scenario}, the average ${data.variable.name_en.toLowerCase()} in ${other.label} (${withUnit(other.average, unit)}) is ${abs} ${direction} than ${base.label} (${withUnit(base.average, unit)}).`
-        : `The average ${data.variable.name_en.toLowerCase()} in ${other.label} (${withUnit(other.average, unit)}) is ${abs} ${direction} than ${base.label} (${withUnit(base.average, unit)}).`;
+    parts.push(
+        `Baseline (${base.label}): Average ${metricName.toLowerCase()} is ${withUnit(base.average, unit)} (${base.start_year}–${base.end_year}).`
+    );
 
-    if (data.percentage_change_available && vs.percentage_change != null) {
-        const pctDir = vs.percentage_change >= 0 ? "increase" : "decrease";
-        text += ` That is a ${Math.abs(vs.percentage_change).toFixed(2)}% ${pctDir}.`;
-    }
+    otherSides.forEach((other) => {
+        const vb = other.vs_baseline;
+        if (!vb || vb.difference == null) {
+            parts.push(`${other.label}: No overlapping comparative data.`);
+            return;
+        }
 
-    if (other.trend_per_decade != null) {
-        text += ` ${other.label} is changing by ${withUnit(other.trend_per_decade, unit, 2)} per decade.`;
-    }
+        const dir = vb.difference >= 0 ? "higher" : "lower";
+        const diffAbs = withUnit(Math.abs(vb.difference), unit);
+        let statement = `${other.label} averages ${withUnit(other.average, unit)}, which is ${diffAbs} ${dir} than baseline`;
 
-    return text;
-}
+        if (data.percentage_change_available && vb.percentage_change != null) {
+            const pctDir = vb.percentage_change >= 0 ? "increase" : "decrease";
+            statement += ` (${Math.abs(vb.percentage_change).toFixed(2)}% ${pctDir})`;
+        }
+        statement += ".";
 
-export function chartScale(values: Array<number | null | undefined>): {domain: [number, number]; ticks: number[]} {
-    const nums = values.filter((v): v is number => v != null && Number.isFinite(v));
-    const max = nums.length ? Math.max(0, ...nums) : 40;
-    const top = max <= 40 ? 40 : Math.ceil(max / 10) * 10;
-    const step = top <= 40 ? 10 : top <= 100 ? 20 : 50;
-    const ticks = Array.from({length: Math.floor(top / step) + 1}, (_, i) => i * step);
-    return {domain: [0, top], ticks};
+        if (other.trend_per_decade != null) {
+            statement += ` Decadal trend: ${signed(other.trend_per_decade, unit ? `${unit}/decade` : "/decade")}.`;
+        }
+
+        parts.push(statement);
+    });
+
+    return parts.join(" ");
 }
 
 function csvCell(value: string | number | null | undefined): string {
@@ -284,25 +477,51 @@ function csvCell(value: string | number | null | undefined): string {
 }
 
 export function downloadComparisonCsv(data: CompareResponse) {
+    const unit = data.variable.unit || "";
     const rows: string[][] = [
-        ["variable", data.variable.code, data.variable.name_en, data.variable.unit],
-        ["month", String(data.month)],
+        ["Variable Code", data.variable.code],
+        ["Variable Name (EN)", data.variable.name_en],
+        ["Unit", unit],
+        ["Global Month", String(data.month)],
         [],
-        ["side", "source", "governorate", "years", "average", "minimum", "maximum", "records", "difference", "percentage_change"],
-        ...data.sides.map((side) => [
+        [
+            "Side Index",
+            "Role",
+            "Label",
+            "Source",
+            "Governorate",
+            "Start Year",
+            "End Year",
+            "Month",
+            `Average (${unit})`,
+            "Count",
+            `Min (${unit})`,
+            `Max (${unit})`,
+            `Decadal Trend (${unit}/dec)`,
+            `Diff vs Baseline (${unit})`,
+            "% Change vs Baseline",
+            "Ensemble Models",
+        ],
+        ...data.sides.map((side, i) => [
+            String(i + 1),
+            i === data.baseline_index ? "Baseline" : "Comparison",
             side.label,
             side.source,
-            side.governorate.name_en,
-            `${side.start_year}-${side.end_year}`,
-            side.average ?? "",
-            side.minimum ?? "",
-            side.maximum ?? "",
-            side.count ?? "",
-            side.vs_baseline?.difference ?? "",
-            side.vs_baseline?.percentage_change ?? "",
-        ].map(String)),
+            side.governorate?.name_en || side.governorate?.code || "",
+            String(side.start_year),
+            String(side.end_year),
+            String(side.month),
+            side.average != null ? String(side.average) : "",
+            String(side.count ?? ""),
+            side.minimum != null ? String(side.minimum) : "",
+            side.maximum != null ? String(side.maximum) : "",
+            side.trend_per_decade != null ? String(side.trend_per_decade) : "",
+            side.vs_baseline?.difference != null ? String(side.vs_baseline.difference) : "",
+            side.vs_baseline?.percentage_change != null ? String(side.vs_baseline.percentage_change) : "",
+            side.ensemble ? `${side.ensemble.model_count} models` : "",
+        ]),
         [],
-        ["month", ...data.sides.map((s) => s.label)],
+        ["Monthly Climatology", ...data.sides.map((s) => s.label)],
         ...MONTH_SHORT.map((name, i) => [
             name,
             ...data.sides.map((s) => (s.climatology?.[i] == null ? "" : String(s.climatology[i]))),
@@ -314,7 +533,7 @@ export function downloadComparisonCsv(data: CompareResponse) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `climate-comparison-${data.sides[0]?.governorate.code ?? "export"}.csv`;
+    a.download = `climate-comparison-${data.variable.code}-${Date.now()}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
