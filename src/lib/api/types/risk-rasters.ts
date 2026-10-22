@@ -1,170 +1,197 @@
-import type {ListResponse} from "./common";
-
 /**
  * `classification_json` is shown as `[...]` in the docs (5 risk bands).
  * Tighten this once you've seen a real response.
  */
 export type RiskClassificationBand = Record<string, unknown>;
 
-export interface RiskBounds {
-    west: number;
-    east: number;
-    south: number;
-    north: number;
-}
+/** [west, south, east, north] */
+export type RiskBounds = [number, number, number, number];
 
 interface RiskLayerNames {
-    id: number;
-    sector_code: string;
-    sector_name_ar: string;
-    sector_name_en: string;
-    subsector_code: string;
-    subsector_name_ar: string;
-    subsector_name_en: string;
-    hazard_code: string;
-    hazard_name_ar: string;
-    hazard_name_en: string;
-    year: number;
-    scenario: string;
-    /** e.g. "annual" | "monthly" */
-    temporal_resolution: string;
+  id: number;
+  sector_code: string;
+  sector_name_ar: string;
+  sector_name_en: string;
+  subsector_code: string;
+  subsector_name_ar: string;
+  subsector_name_en: string;
+  hazard_code: string;
+  hazard_name_ar: string;
+  hazard_name_en: string;
+  year: number;
+  scenario: string;
+  /** e.g. "annual" | "monthly" */
+  temporal_resolution: string;
 }
 
 // ---- 9.1 List --------------------------------------------------------------
 
 export interface RiskLayersParams {
-    /** `sector_code` */
-    sector?: string;
-    /** `subsector_code` */
-    subsector?: string;
-    /** `hazard_code` */
-    hazard?: string;
-    scenario?: string;
-    year?: number;
-    /** Include unpublished layers (staff). */
-    include_inactive?: boolean;
-    /** Default 100, max 500. */
-    limit?: number;
+  sector_id?: number;
+  subsector_id?: number;
+  /** `sector_code` */
+  sector?: string;
+  /** `subsector_code` */
+  subsector?: string;
+  /** `hazard_code` */
+  hazard?: string;
+  scenario?: string;
+  year?: number;
+  /** Include unpublished layers (staff). */
+  include_inactive?: boolean;
+  /** Default 100, max 500. */
+  limit?: number;
 }
 
 export interface RiskLayerSummary extends RiskLayerNames {
-    is_active: boolean;
-    scaled_min: number;
-    scaled_max: number;
-    classification_json: RiskClassificationBand[];
-    /** Absolute URL (http://localhost:8000/...). */
-    preview_url: string;
-    crs: string;
-    bounds_json: RiskBounds;
+  is_active: boolean;
+  scaled_min: number;
+  scaled_max: number;
+  classification: RiskClassificationBand[];
+  /** Absolute URL (http://localhost:8000/...). */
+  preview_url: string;
+  crs: string;
+  bounds: RiskBounds;
+  /** Leaflet order: [[south, west], [north, east]]. */
+  leaflet_bounds: [[number, number], [number, number]] | null;
 }
 
-export type RiskLayersResponse = ListResponse<RiskLayerSummary>;
+export interface RiskLayersResponse {
+  ok: boolean;
+  count: number;
+  layers: RiskLayerSummary[];
+}
 
 // ---- 9.2 Detail ------------------------------------------------------------
 
 export interface RiskLayerDetail extends RiskLayerNames {
-    is_active: boolean;
-    crs: string;
-    dtype: string;
-    width: number;
-    height: number;
-    pixel_size_x: number;
-    pixel_size_y: number;
-    nodata_value: number;
-    raw_min: number;
-    raw_max: number;
-    scaled_min: number;
-    scaled_max: number;
-    scaled_mean: number;
-    bounds_json: RiskBounds;
-    classification_json: RiskClassificationBand[];
-    preview_url: string;
-    source_file_name: string;
-    value_scale: number;
+  is_active: boolean;
+  crs: string;
+  dtype: string;
+  width: number;
+  height: number;
+  pixel_size_x: number;
+  pixel_size_y: number;
+  nodata_value: number;
+  raw_min: number;
+  raw_max: number;
+  scaled_min: number;
+  scaled_max: number;
+  scaled_mean: number;
+  bounds_json: RiskBounds;
+  classification_json: RiskClassificationBand[];
+  preview_url: string;
+  source_file_name: string;
+  value_scale: number;
 }
 
 export interface RiskLayerDetailResponse {
-    ok: true;
-    layer: RiskLayerDetail;
+  ok: true;
+  layer: RiskLayerDetail;
 }
 
 // ---- 9.4 Upload (multipart/form-data) ---------------------------------------
 
 export interface RiskUploadInput {
-    /** `.tif` or `.tiff` */
-    file: File;
-    sector: string;
-    sector_name_ar: string;
-    sector_name_en: string;
-    subsector: string;
-    subsector_name_ar: string;
-    subsector_name_en: string;
-    hazard: string;
-    hazard_name_ar: string;
-    hazard_name_en: string;
-    year: number;
-    scenario: string;
-    temporal_resolution: string;
-    /** Multiplied into raw pixel values (default 1.0). */
-    scale_factor?: number;
+  /** `.tif` or `.tiff` */
+  file: File;
+  sector: string;
+  sector_name_ar: string;
+  sector_name_en: string;
+  subsector: string;
+  subsector_name_ar: string;
+  subsector_name_en: string;
+  hazard: string;
+  hazard_name_ar: string;
+  hazard_name_en: string;
+  year: number;
+  scenario: string;
+  temporal_resolution: string;
+  /** Multiplied into raw pixel values (default 1.0). */
+  scale_factor?: number;
 }
 
 export interface RiskUploadResponse {
-    ok: boolean;
-    message: string;
-    phase: number;
-    /** e.g. "stored_not_published" */
-    status: string;
-    created: boolean;
-    layer_id: number;
-    sector: string;
-    sector_name_ar: string;
-    subsector: string;
-    subsector_name_ar: string;
-    year: number;
-    scenario: string;
-    source_file_name: string;
-    crs: string;
-    dtype: string;
-    width: number;
-    height: number;
-    raw_min: number;
-    raw_max: number;
-    scaled_min: number;
-    scaled_max: number;
-    scaled_mean: number;
-    scaled_std: number;
-    classification: RiskClassificationBand[];
-    is_active: boolean;
-    /** Empty string until published. */
-    preview_url: string;
+  ok: boolean;
+  message: string;
+  phase: number;
+  /** e.g. "stored_not_published" */
+  status: string;
+  created: boolean;
+  layer_id: number;
+  sector: string;
+  sector_name_ar: string;
+  subsector: string;
+  subsector_name_ar: string;
+  year: number;
+  scenario: string;
+  source_file_name: string;
+  crs: string;
+  dtype: string;
+  width: number;
+  height: number;
+  raw_min: number;
+  raw_max: number;
+  scaled_min: number;
+  scaled_max: number;
+  scaled_mean: number;
+  scaled_std: number;
+  classification: RiskClassificationBand[];
+  is_active: boolean;
+  /** Empty string until published. */
+  preview_url: string;
 }
 
 // ---- 9.5–9.7 Admin actions (staff / superuser) ------------------------------
 
 export interface PublishRiskLayerRequest {
-    /** Default true. `false` unpublishes. */
-    publish?: boolean;
+  /** Default true. `false` unpublishes. */
+  publish?: boolean;
 }
 
 export interface PublishRiskLayerResponse {
-    ok: boolean;
-    message: string;
-    layer_id: number;
-    is_active: boolean;
-    raster_file_exists: boolean;
-    resolved_path: string;
+  ok: boolean;
+  message: string;
+  layer_id: number;
+  is_active: boolean;
+  raster_file_exists: boolean;
+  resolved_path: string;
 }
 
 export interface DeleteRiskLayerResponse {
-    ok: boolean;
-    message: string;
-    deleted_id: number;
+  ok: boolean;
+  message: string;
+  deleted_id: number;
 }
 
 export interface ReplaceRiskLayerResponse {
-    ok: boolean;
-    message: string;
-    layer_id: number;
-    raster_file_exists: boolean;
+  ok: boolean;
+  message: string;
+  layer_id: number;
+  raster_file_exists: boolean;
+}
+export interface sector {
+  id: number;
+  code: string;
+  name_en: string;
+  name_ar: string;
+  name_fr: string;
+  level: number;
+  sort_order: number;
+  is_active: boolean;
+  parent: number | null;
+}
+export interface rootSectorResponse {
+  count: number;
+  sectors: sector[];
+}
+export interface sectorChildrenResponse {
+  sector: sector;
+  count: number;
+  children: sector[];
+}
+
+export interface AvailableSubsectorYearsResponse {
+  ok: boolean;
+  years: number[];
 }
