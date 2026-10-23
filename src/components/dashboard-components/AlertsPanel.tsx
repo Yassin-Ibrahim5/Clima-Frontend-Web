@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import type { AlertItem, Severity } from "@/lib/dashboard-data";
 import { cn } from "@/lib/utils";
-import { PanelCard } from "../shared-components/ChartCard";
+import { PanelCard } from "@/components/shared-components/ChartCard";
 
 const SEVERITY: Record<Severity, { label: string; className: string }> = {
     critical: { label: "Critical", className: "bg-red-200" },
@@ -27,9 +27,12 @@ function SeverityBadge({ severity }: { severity: Severity }) {
 export function AlertsPanel({ alerts }: { alerts: AlertItem[] }) {
     return (
         <PanelCard title="Alerts" className="gap-5">
+            {alerts.length === 0 && (
+                <p className="py-2 text-sm text-gray-500">No alerts for the selected filters.</p>
+            )}
             <ul className="flex flex-col gap-5">
                 {alerts.map((a) => (
-                    <li key={a.id} className="flex flex-col gap-[5px]">
+                    <li key={a.id} className="flex flex-col gap-1.25">
                         <div className="flex items-center justify-between gap-2">
                             <h3 className="text-base leading-6 text-gray-950">{a.title}</h3>
                             <SeverityBadge severity={a.severity} />

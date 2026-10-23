@@ -83,11 +83,11 @@ const DATA_TYPE_OPTIONS: FilterOption[] = [
     {value: "heat", label: "Future Heat Days"},
 ]
 
-const MONTH_NAMES = [
+export const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ];
-const MONTH_OPTIONS: FilterOption[] = MONTH_NAMES.map((label, i) => ({
+export const MONTH_OPTIONS: FilterOption[] = MONTH_NAMES.map((label, i) => ({
     value: String(i + 1),
     label,
 }));

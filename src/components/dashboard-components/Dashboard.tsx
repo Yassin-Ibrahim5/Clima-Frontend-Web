@@ -1,7 +1,7 @@
 "use client";
 
-import {ALERTS, CLIMATE_CHANGES, FILTERS, GOVERNORATE_RISKS, SECTOR_RISKS} from "@/lib/dashboard-data";
-import React, {useState} from "react";
+import {useState, useEffect, useMemo, type FormEvent} from "react";
+import {useMutation} from "@tanstack/react-query";
 import {PageHeader} from "@/components/shared-components/PageHeader";
 import {ActionButton} from "@/components/shared-components/ActionButton";
 import {Download} from "lucide-react";
@@ -10,48 +10,148 @@ import {RiskLayersBySector} from "@/components/dashboard-components/RiskLayersBy
 import {PriorityGovernorates} from "@/components/dashboard-components/PriorityGovernorates";
 import {ClimateChanges} from "@/components/dashboard-components/ClimateChanges";
 import {AlertsPanel} from "@/components/dashboard-components/AlertsPanel";
-
-const initialFilters: Record<string, string | null> = Object.fromEntries(
-    FILTERS.map((f) => [f.id, ""])
-);
+import { ErrorNotice } from "@/components/shared-components/QueryStatus";
+import { downloadExport } from "@/lib/api";
+import { useFutureScenarios, useMapPoints } from "@/hooks/use-climate-map";
+import { useProfileReference } from "@/hooks/use-climate-profile";
+import { useRiskLayers } from "@/hooks/use-dashboard";
+import { toExportParams } from "@/lib/mappers/climate-map";
+import {
+    HEAT_THRESHOLD,
+    buildAlerts,
+    buildDashboardFilterConfigs,
+    countSectors,
+    defaultDashboardFilters,
+    toClimateChanges,
+    toDashboardQueries,
+    toPriorityGovernorates,
+    toSectorRisks,
+    type DashboardFilters,
+} from "@/lib/mappers/dashboard";
+import {cn} from "@/lib/utils";
 
 export default function Dashboard() {
-    const [filters, setFilters] = useState<Record<string, string | null>>(initialFilters);
+    const reference = useProfileReference();
+    const scenarios = useFutureScenarios();
+    const riskLayers = useRiskLayers();
+    const combos = useMemo(() => scenarios.data ?? [], [scenarios.data]);
 
-    const handleFilterChange = (id: string, value: string | null) => {
-        setFilters((prevFilters) => ({
-            ...prevFilters,
-            [id]: value,
-        }));
-    };
+
+    const [filters, setFilters] = useState<DashboardFilters | null>(null);
+    const [submitted, setSubmitted] = useState<DashboardFilters | null>(null);
+
+    useEffect(() => {
+        if (!reference.data || !scenarios.data || filters) return;
+        const defaults = defaultDashboardFilters(reference.data, scenarios.data);
+        queueMicrotask(() => {
+            setFilters(defaults);
+            setSubmitted(defaults);
+        })
+    }, [reference.data, scenarios.data, filters]);
+
+    const queries = useMemo(
+        () => (submitted ? toDashboardQueries(submitted, combos) : null),
+        [submitted, combos]
+    );
+    const baseline = useMapPoints(queries?.baseline ?? null);
+    const future = useMapPoints(queries?.future ?? null);
+    const heat = useMapPoints(queries?.heat ?? null);
+
+
+    const layers = useMemo(() => riskLayers.data?.results ?? [], [riskLayers.data]);
+    const sectors = useMemo(() => toSectorRisks(layers), [layers]);
+    const priority = useMemo(() => toPriorityGovernorates(queries ? heat.data : undefined), [queries, heat.data]);
+    const changes = useMemo(
+        () => (queries ? toClimateChanges(baseline.data, future.data) : []),
+        [queries, baseline.data, future.data]
+    );
+
+    const alerts = useMemo(
+        () =>
+            submitted ? buildAlerts(priority, {
+                year: Number(submitted.projectionYear),
+                month: Number(submitted.month),
+                scenario: submitted.scenario,
+            })
+                : [],
+        [submitted, priority]
+    );
+
+    const filterConfigs = useMemo(
+        () => buildDashboardFilterConfigs(reference.data, combos),
+        [reference.data, combos]
+    );
+
+    const handleFilterChange =(id: string, value: string | null) =>
+        setFilters((prev) => (prev ? {...prev, [id]: value} : prev));
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        // TODO: fetch dashboard data using 'filters'
+        if (filters) setSubmitted(filters);
     };
+
+    const exportParams = queries ? toExportParams(queries.future) : null;
+    const exportData = useMutation({
+        mutationFn: () => downloadExport("csv", exportParams ?? undefined)
+    });
+    const isFetching = baseline.isFetching || future.isFetching || heat.isFetching;
+    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? baseline.error ?? future.error ?? heat.error;
+
+    const retry = () => {
+        [reference, scenarios, riskLayers, baseline, future, heat].forEach((q) => q.isError && q.refetch());
+    }
+
+    const subtitle = `${reference.data?.governorates.length ?? "—"} Gov | ${
+        riskLayers.data?.count ?? "—"
+    } Risk Layers | ${riskLayers.data ? countSectors(layers) : "—"} Sectors`;
 
     return (
         <main className="mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">
             <PageHeader
-                title="ECIP DASHBOARD"
-                subtitle="27 Gov | 17 Risk Layers | 10 Sectors"
+                title="ECIP Dashboard"
+                subtitle={subtitle}
                 action={
-                    <ActionButton variant="outline" icon={Download} className="w-fit">
+                    <ActionButton
+                        variant="outline"
+                        icon={Download}
+                        className="w-fit"
+                        disabled={!exportParams || exportData.isPending}
+                        onClick={() => exportData.mutate()}
+                    >
                         Export
                     </ActionButton>
                 }
             />
 
-            <FilterBar className="mt-7 xl grid-cols-[repeat(5,minmax(0,1fr))_auto]" filters={FILTERS} values={filters}
-                       onChange={handleFilterChange} onSubmit={handleSubmit}/>
-            <div className="mt-10 flex flex-col gap-9">
+            <FilterBar
+                className="mt-7 xl grid-cols-[repeat(5,minmax(0,1fr))_auto]"
+                filters={filterConfigs}
+                values={filters ?? ({} as Record<string, string>)}
+                onChange={handleFilterChange}
+                onSubmit={handleSubmit}
+            />
+
+            {loadError && <ErrorNotice error={loadError} onRetry={retry} />}
+            {exportData.isError && <ErrorNotice error={exportData.error} />}
+
+            <div className={cn("mt-10 flex flex-col gap-9 transition-opacity", isFetching && "opacity-60")}>
                 <div className="grid gap-8 lg:grid-cols-[628fr_508fr]">
-                    <RiskLayersBySector sectors={SECTOR_RISKS}/>
-                    <PriorityGovernorates items={GOVERNORATE_RISKS}/>
+                    <RiskLayersBySector sectors={sectors}/>
+                    <PriorityGovernorates
+                        items={priority}
+                        description={`Governorates ranked by projected days above ${HEAT_THRESHOLD}°C`}
+                        unitLabel={`days above ${HEAT_THRESHOLD}°C`}
+                    />
                 </div>
                 <div className="grid gap-7 lg:grid-cols-[768fr_384fr]">
-                    <ClimateChanges changes={CLIMATE_CHANGES}/>
-                    <AlertsPanel alerts={ALERTS}/>
+                    <ClimateChanges
+                        changes={changes}
+                        description={
+                            submitted ? `Reference ${submitted.referenceYear} → Projected ${submitted.projectionYear}`
+                            : ""
+                        }
+                    />
+                    <AlertsPanel alerts={alerts}/>
                 </div>
             </div>
         </main>
