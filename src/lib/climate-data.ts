@@ -2,11 +2,11 @@ import {ChartColumnBig, Cloud, LogOut, Map as MapIcon, Scale, ShieldAlert, Uploa
 
 // List of arrays containing icons for main navigation, account navigation, and filter options
 export const MAIN_NAV = [
-    {label: "Dashboard", href: "/dashboard", icon: ChartColumnBig},
-    {label: "Comparison", href: "/comparison", icon: Scale},
-    {label: "Climate Profile", href: "/climate-profile", icon: Cloud},
     {label: "Interactive Map", href: "/", icon: MapIcon},
     {label: "Risk Map", href: "/risk-map", icon: ShieldAlert},
+    {label: "Climate Profile", href: "/climate-profile", icon: Cloud},
+    {label: "Comparison", href: "/comparison", icon: Scale},
+    {label: "Dashboard", href: "/dashboard", icon: ChartColumnBig},
     {label: "Risk Upload", href: "/risk-upload", icon: Upload},
 ]
 
