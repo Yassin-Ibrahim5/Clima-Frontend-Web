@@ -1,3 +1,4 @@
+import {Feature, FeatureCollection, MultiPolygon, Polygon} from "geojson";
 import type {
     ExportParams,
     FutureClimateMapParams,
@@ -157,7 +158,7 @@ export function applyFilterChange(
     value: string,
     ref: ProfileReference | undefined
 ): MapFilters {
-    const next = { ...prev, [id]: value } as MapFilters;
+    const next = {...prev, [id]: value} as MapFilters;
 
     if (id === "dataType" && ref) {
         const type = value as DataType;
@@ -184,27 +185,27 @@ export function buildFilterConfigs(
     const needsHour = f.dataType === "future" && f.temporalResolution === "hourly";
 
     return [
-        { id: "dataType", label: "Data Type", options: DATA_TYPE_OPTIONS },
-        { id: "year", label: "Year", options: toYearOptions(range) },
-        { id: "month", label: "Month", options: isHeat ? [ALL_MONTHS, ...MONTH_OPTIONS] : MONTH_OPTIONS },
+        {id: "dataType", label: "Data Type", options: DATA_TYPE_OPTIONS},
+        {id: "year", label: "Year", options: toYearOptions(range)},
+        {id: "month", label: "Month", options: isHeat ? [ALL_MONTHS, ...MONTH_OPTIONS] : MONTH_OPTIONS},
         {
             id: "governorate",
             label: "Governorate",
             options: [
-                { value: "all", label: "All governorates" },
+                {value: "all", label: "All governorates"},
                 ...(ref ? toGovernorateOptions(ref) : []),
             ],
         },
-        { id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref) : [] },
-        { id: "scenario", label: "Scenario", options: scenarioOptions(combos), disabled: !isFuture },
+        {id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref) : []},
+        {id: "scenario", label: "Scenario", options: scenarioOptions(combos), disabled: !isFuture},
         {
             id: "temporalResolution",
             label: "Temporal Resolution",
             options: resolutionOptions(combos, f.scenario),
             disabled: !isFuture || isHeat,
         },
-        { id: "day", label: "Day", options: DAY_OPTIONS, disabled: !needsDay },
-        { id: "hour", label: "Hour", options: HOUR_OPTIONS, disabled: !needsHour },
+        {id: "day", label: "Day", options: DAY_OPTIONS, disabled: !needsDay},
+        {id: "hour", label: "Hour", options: HOUR_OPTIONS, disabled: !needsHour},
     ];
 }
 
@@ -344,4 +345,103 @@ export function buildScale(values: number[], unit: string) {
     }));
 
     return {colorFor: (v: number) => CLASS_COLORS[classOf(v)], legend};
+}
+
+// Governorate boundaries (polygons)
+
+export type GovernorateProps = { key: string; name_en: string; iso: string };
+export type GovernorateFeature = Feature<Polygon | MultiPolygon, GovernorateProps>;
+export type GovernorateShapes = FeatureCollection<Polygon | MultiPolygon, GovernorateProps>;
+
+const letters = (s: string) =>
+    s
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z]/g, "");
+
+/**
+* Spellings of each governorate (letters only), mapped to the `key` used in
+* public/geo/egypt-governorates.geojson. Add more here if the console warns
+* about a governorate that couldn't be matched.
+*/
+const ALIASES: Record<string, string[]> = {
+    alexandria: ["iskandariyah", "aliskandariyah", "iskandariya", "eliskandariya"],
+    aswan: ["assuan", "aswan"],
+    asyut: ["assiut", "asyout", "assyut"],
+    beheira: ["buhayrah", "albuhayrah", "behera", "elbeheira", "bohaira"],
+    benisuef: ["banisuwayf", "benisweif", "bani suef", "beniswef"],
+    cairo: ["qahirah", "alqahirah", "elqahira", "alqahira"],
+    dakahlia: ["daqahliyah", "addaqahliyah", "dakahliya", "eldakahlia"],
+    damietta: ["dumyat", "domiat"],
+    faiyum: ["fayoum", "fayyum", "alfayyum", "fayum", "elfayoum"],
+    gharbia: ["gharbiyah", "algharbiyah", "elgharbia"],
+    giza: ["gizeh", "aljizah", "jizah", "elgiza"],
+    ismailia: ["ismailiyah", "alismailiyah", "ismailiya", "elismailia"],
+    kafrelsheikh: ["kafrashshaykh", "kafrelshaikh", "kafrelshaykh"],
+    luxor: ["aluqsur", "uqsur", "alaqsur"],
+    matrouh: ["matruh", "marsamatruh", "marsamatrouh"],
+    minya: ["alminya", "menia", "elminya"],
+    monufia: ["menofia", "minufiyah", "alminufiyah", "monofia", "elmenoufia"],
+    newvalley: ["alwadialjadid", "wadielgedid", "wadialjadid", "alwadiatjadid", "elwadielgedid"],
+    northsinai: ["shamalsina", "shamalsinaa", "northsinaa"],
+    portsaid: ["bursaid", "bursaiid"],
+    qalyubia: ["qalyubiyah", "alqalyubiyah", "kalyoubia", "qaliubiya", "elqalyubia", "qalubia"],
+    qena: ["qina", "kena"],
+    redsea: ["albaharalahmar", "elbaharelahmar", "bahralahmar"],
+    sharqia: ["sharkia", "sharqiyah", "ashsharqiyah", "alsharqia", "elsharkia", "sharkiyah"],
+    sohag: ["suhaj", "sohaj"],
+    southsinai: ["janubsina", "janubsinaa"],
+    suez: ["assuways", "suways", "elsuweis", "suweis"],
+};
+
+const ALIAS_LOOKUP = new Map<string, string>(
+    Object.entries(ALIASES).flatMap(([key, list]) => [
+        [key, key] as [string, string],
+        ...list.map((a) => [letters(a), key] as [string, string]),
+    ])
+);
+
+/** Matches a governorate's code and/or English name to a boundary `key`. */
+export function governorateKey(...names: (string | null | undefined)[]): string | undefined {
+    for (const n of names) {
+        if (!n) continue;
+        const key = ALIAS_LOOKUP.get(letters(n));
+        if (key) return key;
+    }
+    return undefined;
+}
+
+export interface JoinedGovernorates {
+    /** Governorates with data AND a boundary: drawn as colored polygons. */
+    areas: { feature: GovernorateFeature; point: MapPoint }[];
+    /** Boundaries with no data point: drawn as neutral gray. */
+    noData: GovernorateFeature[];
+    /** Data points with no matching boundary: still drawn as circles. */
+    fallback: MapPoint[];
+}
+
+export function joinGovernorates(
+    points: MapPoint[],
+    shapes: GovernorateShapes | undefined
+): JoinedGovernorates {
+    const govPoints = points.filter((p) => p.geography === "governorate");
+    if (!shapes || govPoints.length === 0) return { areas: [], noData: [], fallback: govPoints };
+
+    const byKey = new Map(shapes.features.map((f) => [f.properties.key, f]));
+    const used = new Set<string>();
+    const areas: JoinedGovernorates["areas"] = [];
+    const fallback: MapPoint[] = [];
+
+    for (const point of govPoints) {
+        const key = governorateKey(point.code, point.name);
+        const feature = key ? byKey.get(key) : undefined;
+        if (feature && key) {
+            areas.push({ feature, point });
+            used.add(key);
+        } else {
+            fallback.push(point);
+        }
+    }
+    return { areas, noData: shapes.features.filter((f) => !used.has(f.properties.key)), fallback };
 }

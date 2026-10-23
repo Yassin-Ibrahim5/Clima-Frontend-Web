@@ -6,8 +6,8 @@ export interface LegendItem {
     range: string;
     /** Tailwind background class for the swatch, e.g. "bg-teal-400". */
     swatchClass?: string;
-    /** Or a raw CSS colour, e.g. "#41B6C4" (use for data-driven legends). */
-    color?: string;
+    /** Or a raw CSS color, e.g. "#41B6C4" (use for data-driven legends). */
+    swatchColor?: string;
 }
 
 interface MapLegendProps {
@@ -29,8 +29,8 @@ export function MapLegend({ items, title = "Climate Metric Legend" }: MapLegendP
             </span>
                         <span
                             aria-hidden="true"
-                            className={cn("h-5 w-6 shrink-0 rounded-full", item.swatchClass)}
-                            style={item.color ? { backgroundColor: item.color } : undefined}
+                            className={cn("h-5 w-6 shrink-0 rounded-full border border-black/10", item.swatchClass)}
+                            style={item.swatchColor ? { backgroundColor: item.swatchColor } : undefined}
                         />
                     </li>
                 ))}

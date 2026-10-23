@@ -10,7 +10,7 @@ import {
     getProtectedAreas,
 } from "@/lib/api";
 import {
-    type CoordsLookup,
+    type CoordsLookup, GovernorateShapes,
     type MapQuery,
     type RawPoint,
     toCoordsMap,
@@ -20,6 +20,7 @@ import {
 } from "@/lib/mappers/climate-map";
 
 export const mapKeys = {
+    shapes: ["geo", "governorate-shapes"] as const,
     scenarios: ["map", "future-scenarios"] as const,
     governorates: ["geo", "governorates"] as const,
     protectedAreas: ["geo", "protected-areas"] as const,
@@ -80,5 +81,18 @@ export function useMapPoints(query: MapQuery | null) {
         queryFn: ({signal}) => query ? fetchMapPoints(query, signal) : [],
         enabled: query !== null,
         placeholderData: keepPreviousData,
+    });
+}
+
+// Governorate boundaries, served as a static file from public/geo/egypt-governorates.geojson.
+export function useGovernorateShapes() {
+    return useQuery({
+        queryKey: mapKeys.shapes,
+        queryFn: async ({ signal }) => {
+            const res = await fetch("/geo/egypt-governorates.geojson", { signal });
+            if (!res.ok) throw new Error("Could not load governorate boundaries.");
+            return (await res.json()) as GovernorateShapes;
+        },
+        staleTime: Infinity,
     });
 }

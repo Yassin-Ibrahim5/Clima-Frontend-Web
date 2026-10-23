@@ -10,7 +10,7 @@ import {PageHeader} from "@/components/shared-components/PageHeader";
 import {ErrorNotice} from "@/components/shared-components/QueryStatus";
 import {LayerPicker} from "@/components/climate-map-components/LayerPicker";
 import {downloadExport} from "@/lib/api";
-import {useFutureScenarios, useGeography, useMapPoints} from "@/hooks/use-climate-map";
+import {useFutureScenarios, useGeography, useMapPoints, useGovernorateShapes} from "@/hooks/use-climate-map";
 import {useProfileReference} from "@/hooks/use-climate-profile";
 import {
     DEFAULT_LAYERS,
@@ -37,6 +37,7 @@ export default function InteractiveClimateMap() {
     const reference = useProfileReference();
     const scenarios = useFutureScenarios();
     const geo = useGeography();
+    const shapes = useGovernorateShapes();
     const combos = useMemo(() => scenarios.data ?? [], [scenarios.data]);
 
     const [filters, setFilters] = useState<MapFilters | null>(null);
@@ -88,10 +89,10 @@ export default function InteractiveClimateMap() {
         (areaQuery ? areaMap.error : null);
 
     const retry = () => {
-        if (govQuery) govMap.refetch();
-        if (areaQuery) areaMap.refetch();
-        if (reference.isError) reference.refetch();
-        if (scenarios.isError) scenarios.refetch();
+        if (govQuery) govMap.refetch().then();
+        if (areaQuery) areaMap.refetch().then();
+        if (reference.isError) reference.refetch().then();
+        if (scenarios.isError) scenarios.refetch().then();
     };
 
     const filterConfigs = useMemo(
@@ -151,6 +152,7 @@ export default function InteractiveClimateMap() {
                             points={points}
                             colorFor={scale.colorFor}
                             basemaps={basemapsFor(layers)}
+                            shapes={shapes.data}
                             focusCode={focusCode}
                         />
                         {isFetching && (
@@ -164,13 +166,13 @@ export default function InteractiveClimateMap() {
                             </div>
                         )}
                         {hasDataLayer && isSettled && !isFetching && points.length === 0 && (
-                            <div className="absolute inset-x-0 top-3 z-[1000] mx-auto w-fit rounded-full bg-white/90 px-4 py-1.5 text-xs shadow">
+                            <div className="absolute inset-x-0 top-3 z-1000 mx-auto w-fit rounded-full bg-white/90 px-4 py-1.5 text-xs shadow">
                                 No data for these filters.
                             </div>
                         )}
                     </div>
                 </section>
-                <aside className="grid gap-6 md:grid-cols-2 xl:w-[335px] xl:shrink-0 xl:grid-cols-1">
+                <aside className="grid gap-6 md:grid-cols-2 xl:w-83.75 xl:shrink-0 xl:grid-cols-1">
                     <LayerPicker layers={MAP_LAYERS} value={layers} onValueChange={setLayers} />
                     <MapLegend items={scale.legend} />
                 </aside>
