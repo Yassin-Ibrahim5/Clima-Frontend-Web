@@ -7,8 +7,7 @@ export const MAIN_NAV = [
     {label: "Climate Profile", href: "/climate-profile", icon: Cloud},
     {label: "Comparison", href: "/comparison", icon: Scale},
     {label: "Dashboard", href: "/dashboard", icon: ChartColumnBig},
-    {label: "Risk Upload", href: "/risk-upload", icon: Upload},
-    {label: "NetCDF Upload", href: "/netcdf-upload", icon: Upload},
+    {label: "Upload", href: "/upload", icon: Upload},
 ]
 
 export const ACCOUNT_NAV = [
