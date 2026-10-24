@@ -34,13 +34,17 @@ import {
     toYearOptions,
 } from "@/lib/mappers/profile";
 import {cn} from "@/lib/utils";
+import {useYearRanges} from "@/hooks/use-year-ranges";
 
 
 const PERIOD_SUBTITLE = "Referenced Period - Projected Period";
-
+const EMPTY_PERIOD = {from: "", to: ""};
+const UNAVAILABLE_YEARS_MESSAGE =
+    "The backend didn't return the available year ranges (year_ranges), so the period selectors can't be filled.";
 
 export default function ClimateProfile() {
     const reference = useProfileReference();
+    const years = useYearRanges();
 
     // What's currently selected in the form
     const [filters, setFilters] = useState<ProfileFilters>({
@@ -88,13 +92,13 @@ export default function ClimateProfile() {
     );
 
     const historicalYears = useMemo(
-        () => reference.data ? toYearOptions(reference.data.year_ranges?.historical) : [],
-        [reference.data]
+        () => (years.ranges ? toYearOptions(years.ranges.historical) : []),
+        [years.ranges]
     );
 
     const futureYears = useMemo(
-        () => reference.data ? toYearOptions(reference.data.year_ranges?.future) : [],
-        [reference.data]
+        () => (years.ranges ? toYearOptions(years.ranges.future) : []),
+        [years.ranges]
     );
 
     const handleFilterChange = (id: string, value: string | null) => {

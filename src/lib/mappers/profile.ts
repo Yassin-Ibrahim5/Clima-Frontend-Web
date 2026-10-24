@@ -1,12 +1,5 @@
-
-import type {
-    AnnualSeriesPoint,
-    GovernorateProfile,
-    ProfileParams,
-    ProfileReference,
-    YearRange,
-} from "@/lib/api";
-import type { FilterOption } from "@/components/shared-components/FilterSelect";
+import type {AnnualSeriesPoint, GovernorateProfile, ProfileParams, ProfileReference, YearRange,} from "@/lib/api";
+import type {FilterOption} from "@/components/shared-components/FilterSelect";
 import type {
     AnnualTemperature,
     ClimateVariableRow,
@@ -28,10 +21,29 @@ export type PeriodsState = {
     projected: { from: string; to: string };
 };
 
+const REFERENCE_WINDOW_YEARS = 30;
+const PROJECTED_WINDOW_YEARS = 20;
+
+export function defaultPeriods(ranges: YearRanges): PeriodsState {
+    const refTo = ranges.historical.max;
+    const refFrom = Math.max(ranges.historical.min, refTo - (REFERENCE_WINDOW_YEARS - 1));
+    const mid = Math.round((ranges.future.min + ranges.future.max) / 2);
+
+
+    const projTo = Math.min(ranges.future.max, mid + PROJECTED_WINDOW_YEARS / 2 - 1);
+    const projFrom = Math.max(ranges.future.min, projTo - (PROJECTED_WINDOW_YEARS - 1));
+
+    return {
+        reference: {from: refFrom.toString(), to: refTo.toString()},
+        projected: {from: projFrom.toString(), to: projTo.toString()},
+    }
+}
+
+
 /** Defaults from the API docs. */
 export const DEFAULT_PERIODS: PeriodsState = {
-    reference: { from: "2020", to: "2025" },
-    projected: { from: "2041", to: "2060" },
+    reference: {from: "2020", to: "2025"},
+    projected: {from: "2041", to: "2060"},
 };
 
 export function toProfileParams(f: ProfileFilters, p: PeriodsState): ProfileParams {
@@ -49,34 +61,31 @@ export function toProfileParams(f: ProfileFilters, p: PeriodsState): ProfilePara
 // ---- Dropdown options ------------------------------------------------------
 
 export const toGovernorateOptions = (ref: ProfileReference): FilterOption[] =>
-    ref.governorates.map((g) => ({ value: g.code, label: g.name_en }));
+    ref.governorates.map((g) => ({value: g.code, label: g.name_en}));
 
 export const toVariableOptions = (ref: ProfileReference): FilterOption[] =>
-    ref.variables.map((v) => ({ value: v.code, label: v.name_en }));
+    ref.variables.map((v) => ({value: v.code, label: v.name_en}));
 
 export const toScenarioOptions = (ref: ProfileReference): FilterOption[] =>
-    ref.scenarios.map((s) => ({ value: s, label: s }));
+    ref.scenarios.map((s) => ({value: s, label: s}));
 
 export type YearRanges = NonNullable<ProfileReference["year_ranges"]>;
 
 /** Used when the backend doesn't send `year_ranges`. These are guesses — adjust to your data. */
 const FALLBACK_YEAR_RANGES: YearRanges = {
-    historical: { min: 1991, max: 2024 },
-    future: { min: 2025, max: 2100 },
+    historical: {min: 1991, max: 2024},
+    future: {min: 2025, max: 2100},
 };
 
 export const yearRangesOf = (ref?: ProfileReference): YearRanges =>
     ref?.year_ranges ?? FALLBACK_YEAR_RANGES;
 
 
-export const toYearOptions = (range: YearRange | undefined): FilterOption[] =>
-    range
-        ? Array.from({ length: range.max - range.min + 1 }, (_, i) => {
-            const year = String(range.min + i);
-            return { value: year, label: year };
-        })
-        : [];
-
+export const toYearOptions = (range: YearRange): FilterOption[] =>
+    Array.from({length: range.max - range.min + 1}, (_, i) => {
+        const year = String(range.min + i);
+        return {value: year, label: year};
+    });
 // ---- Formatting helpers ----------------------------------------------------
 
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -84,11 +93,12 @@ const MONTH_LONG = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ];
+
 const SEASON_LABELS: Record<string, { name: string; months: string }> = {
-    DJF: { name: "Winter", months: "Dec - Feb" },
-    MAM: { name: "Spring", months: "Mar - May" },
-    JJA: { name: "Summer", months: "Jun - Aug" },
-    SON: { name: "Autumn", months: "Sep - Nov" },
+    DJF: {name: "Winter", months: "Dec - Feb"},
+    MAM: {name: "Spring", months: "Mar - May"},
+    JJA: {name: "Summer", months: "Jun - Aug"},
+    SON: {name: "Autumn", months: "Sep - Nov"},
 };
 
 const fmt = (n: number | null | undefined, digits = 1) => (n ?? 0).toFixed(digits);
@@ -125,7 +135,7 @@ export const toAnnualSeries = (p: GovernorateProfile): AnnualTemperature[] => {
 
 export const toSeasons = (p: GovernorateProfile): SeasonStat[] =>
     p.seasonal.map((s) => {
-        const label = SEASON_LABELS[s.season] ?? { name: s.season, months: "" };
+        const label = SEASON_LABELS[s.season] ?? {name: s.season, months: ""};
         return {
             name: label.name,
             months: label.months,
@@ -136,19 +146,23 @@ export const toSeasons = (p: GovernorateProfile): SeasonStat[] =>
     });
 
 export function toExtremes(p: GovernorateProfile): Extreme[] {
-    const { unit } = p.variable;
-    const { historical, future } = p.extremes;
+    const {unit} = p.variable;
+    const {historical, future} = p.extremes;
     return [
-        { label: "Historical minimum", value: withUnit(historical.minimum?.value, unit) },
-        { label: "Historical maximum", value: withUnit(historical.maximum?.value, unit) },
-        { label: "Future Minimum", value: withUnit(future.minimum?.value, unit) },
-        { label: "Future Maximum", value: withUnit(future.maximum?.value, unit) },
+        {label: "Historical minimum", value: withUnit(historical.minimum?.value, unit)},
+        {label: "Historical maximum", value: withUnit(historical.maximum?.value, unit)},
+        {label: "Future Minimum", value: withUnit(future.minimum?.value, unit)},
+        {label: "Future Maximum", value: withUnit(future.maximum?.value, unit)},
     ];
 }
 
 export function toTechnicalRows(p: GovernorateProfile): ClimateVariableRow[] {
-    const { name_en, unit } = p.variable;
-    const { selected_summary: s } = p;
+    const {name_en, unit} = p.variable;
+    const base = p.comparison.find((c) => c.name_en === "Baseline") ?? p.comparison[0];
+    const future = p.comparison.find((c) => c.name_en === "Future") ?? p.comparison[0];
+    if (!base || !future)
+        return [];
+    const {selected_summary: s} = p;
     return [
         {
             variable: `${name_en} (avg)`,
@@ -172,8 +186,8 @@ export function toTechnicalRows(p: GovernorateProfile): ClimateVariableRow[] {
 }
 
 export function buildAnalyticsSummary(p: GovernorateProfile): string {
-    const { selected_summary: s, governorate, variable, scenario } = p;
-    const { baseline_period: b, future_period: f } = p;
+    const {selected_summary: s, governorate, variable, scenario} = p;
+    const {baseline_period: b, future_period: f} = p;
 
     if (s.absolute_change == null) {
         return `No data available for ${governorate.name_en} under ${scenario} for the selected periods.`;
