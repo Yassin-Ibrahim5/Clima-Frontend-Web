@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+const apiBackendOrigin = (
+  process.env.API_BACKEND_ORIGIN ?? "http://localhost:8000"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   experimental: {
     proxyClientMaxBodySize: "300mb",
@@ -10,11 +14,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*/",
-        destination: "http://localhost:8000/api/:path*/",
+        destination: `${apiBackendOrigin}/api/:path*/`,
       },
       {
         source: "/api/:path*",
-        destination: "http://localhost:8000/api/:path*",
+        destination: `${apiBackendOrigin}/api/:path*`,
       },
     ];
   },

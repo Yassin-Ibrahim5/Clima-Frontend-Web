@@ -21,6 +21,7 @@ import {
   getAvailableYearInSubSector,
   getRiskLayers,
   getRootSectors,
+  ROOT_SECTORS_QUERY_KEY,
 } from "@/lib/api/risk-rasters";
 import type { SectorOption } from "@/lib/risk-map-data";
 
@@ -41,9 +42,10 @@ const initialFilters: Record<string, string | null> = Object.fromEntries(
 
 export default function RiskMap() {
   const sectorsQuery = useQuery({
-    queryKey: ["risk-map", "root-sectors"],
+    queryKey: ROOT_SECTORS_QUERY_KEY,
     queryFn: ({ signal }) => getRootSectors(signal),
     staleTime: Infinity,
+    gcTime: Infinity,
   });
   const [filters, setFilters] =
     useState<Record<string, string | null>>(initialFilters);
@@ -73,7 +75,12 @@ export default function RiskMap() {
     sectorsQuery.data.sectors.length > 0
       ? sectorsQuery.data.sectors.map((sector) => ({
           id: sector.code,
-          label: sector.name_en.split(" ")[0],
+          label:
+            sector.name_en.split(" ")[1] == "hierarchy"
+              ? sector.name_en.split(" ")[0]
+              : sector.name_en.split(" ")[0] +
+                " " +
+                sector.name_en.split(" ")[1],
           apiId: sector.id,
           rootApiId: sector.id,
         }))
@@ -256,12 +263,12 @@ export default function RiskMap() {
             (layer) => !layer.leaflet_bounds,
           ) && (
             <p className="mt-2 text-sm text-amber-900" role="alert">
-              Some risk layers could not be positioned because their map
-              bounds are missing.
+              Some risk layers could not be positioned because their map bounds
+              are missing.
             </p>
           )}
         </section>
-        <aside className="grid gap-5 md:grid-cols-2 md:items-start xl:w-80 xl:shrink-0 xl:grid-cols-1">
+        <aside className="grid min-w-0 gap-5 md:grid-cols-1 md:items-start xl:w-[22rem] xl:shrink-0">
           {isHistoricalYear && (
             <p className="rounded-xl border border-gray-500 bg-gray-50 px-4 py-3 text-sm text-gray-800">
               Scenario: Historical (not applicable)

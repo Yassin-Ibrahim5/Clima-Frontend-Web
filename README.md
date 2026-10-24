@@ -16,6 +16,20 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Backend API
+
+The Next.js server proxies `/api/*` requests to `http://localhost:8000` by
+default. If the backend runs on another machine, set `API_BACKEND_ORIGIN` to an
+address reachable from the machine running Next.js, for example:
+
+```env
+API_BACKEND_ORIGIN=http://192.168.1.50:8000
+```
+
+Set this in `.env.local` before starting or restarting the Next.js server. Use
+the backend origin only (do not append `/api`); the proxy adds the API path.
+The backend must also be reachable through the host firewall/network.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
