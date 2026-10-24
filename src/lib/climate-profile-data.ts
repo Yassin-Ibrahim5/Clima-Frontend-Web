@@ -9,8 +9,8 @@ export interface ChartSeries {
 
 export type MonthlyTemperature = {
     month: string;
-    reference: number;
-    projected: number;
+    reference: number | null;
+    projected: number | null;
 }
 
 export type AnnualTemperature = {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
@@ -9,7 +8,7 @@ import { getSectorChildren } from "@/lib/api/risk-rasters";
 import type { SectorOption } from "@/lib/risk-map-data";
 
 const chipClass =
-  "h-9 min-w-0 flex-1 justify-center rounded-xl border border-gray-500 bg-gray-50 px-2 py-1.5 text-xs font-normal text-gray-950 shadow-none hover:bg-gray-50 hover:text-gray-950 aria-pressed:bg-green-400 aria-pressed:hover:bg-green-400 data-[state=on]:bg-green-400 data-pressed:bg-green-400 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2";
+  "min-h-10 min-w-0 w-full justify-start rounded-xl border border-gray-500 bg-gray-50 px-3 py-2 text-sm font-normal leading-5 whitespace-normal text-gray-950 shadow-none hover:bg-gray-50 hover:text-gray-950 aria-pressed:border-emerald-700 aria-pressed:bg-emerald-600 aria-pressed:text-white aria-pressed:hover:bg-emerald-600 data-[state=on]:bg-emerald-600 data-[state=on]:text-white data-pressed:bg-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2";
 
 interface SectorFilterProps {
   sectors: SectorOption[];
@@ -17,101 +16,107 @@ interface SectorFilterProps {
   onChange: (selected: SectorOption | null) => void;
 }
 
-function SectorTreeItem({
-  sector,
-  selected,
-  onChange,
+function toSectorOption(
+  child: {
+    id: number;
+    code: string;
+    name_en: string;
+  },
+  parent: SectorOption,
+): SectorOption {
+  return {
+    id: child.code,
+    label: child.name_en,
+    apiId: child.id,
+    rootApiId: parent.rootApiId ?? parent.apiId,
+  };
+}
+
+function SubsectorPanel({
+  parent,
+  path,
   depth,
+  onSelect,
+  onDeselect,
 }: {
-  sector: SectorOption;
-  selected: string | null;
-  onChange: (selected: SectorOption | null) => void;
+  parent: SectorOption;
+  path: SectorOption[];
   depth: number;
+  onSelect: (sector: SectorOption, depth: number) => void;
+  onDeselect: (depth: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const childrenQuery = useQuery({
-    queryKey: ["risk-map", "sector-children", sector.apiId],
+    queryKey: ["risk-map", "sector-children", parent.apiId],
     queryFn: ({ signal }) => {
-      if (sector.apiId === undefined) {
+      if (parent.apiId === undefined) {
         throw new Error("This sector does not have an API id.");
       }
-      return getSectorChildren(sector.apiId, signal);
+      return getSectorChildren(parent.apiId, signal);
     },
-    enabled: sector.apiId !== undefined,
+    enabled: parent.apiId !== undefined,
     staleTime: Infinity,
   });
   const children =
-    childrenQuery.data?.children.map((child) => ({
-      id: child.code,
-      label: child.name_en,
-      apiId: child.id,
-      rootApiId: sector.rootApiId ?? sector.apiId,
-    })) ?? [];
-  const hasApiId = sector.apiId !== undefined;
+    childrenQuery.data?.children.map((child) => toSectorOption(child, parent)) ??
+    [];
+  const selectedChild = path[0];
+
+  if (childrenQuery.isPending) {
+    return (
+      <p className="mt-3 rounded-xl border border-gray-400 bg-emerald-100 px-3 py-3 text-sm text-gray-700">
+        Loading subsectors...
+      </p>
+    );
+  }
+
+  if (childrenQuery.isError) {
+    return (
+      <div
+        className="mt-3 rounded-xl border border-gray-400 bg-emerald-100 px-3 py-3 text-sm text-red-800"
+        role="alert"
+      >
+        <p>{childrenQuery.error.message}</p>
+        <button
+          type="button"
+          onClick={() => void childrenQuery.refetch()}
+          className="mt-1 underline"
+        >
+          Retry loading subsectors
+        </button>
+      </div>
+    );
+  }
+
+  if (children.length === 0) return null;
 
   return (
-    <li className="min-w-0">
-      <div className="flex items-center gap-1">
-        <Toggle
-          pressed={selected === sector.id}
-          onPressedChange={(pressed) => {
-            onChange(pressed ? sector : null);
-          }}
-          className={chipClass}
-        >
-          {sector.label}
-        </Toggle>
-        {hasApiId && children.length > 0 && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label={`${expanded ? "Hide" : "Show"} sub-sectors of ${sector.label}`}
-            aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
-            className="size-9 shrink-0 border-gray-500 bg-gray-50 text-gray-950 hover:bg-green-100"
-          >
-            {expanded ? (
-              <ChevronDown aria-hidden="true" />
-            ) : (
-              <ChevronRight aria-hidden="true" />
-            )}
-          </Button>
-        )}
-      </div>
-      {expanded && (
-        <div
-          className="mt-2 border-l-2 border-emerald-600 pl-2"
-          style={{ marginLeft: Math.min(depth * 4, 24) }}
-        >
-          {children.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {children.map((child) => (
-                <SectorTreeItem
-                  key={child.id}
-                  sector={child}
-                  selected={selected}
-                  onChange={onChange}
-                  depth={depth + 1}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
+    <div className="mt-3 rounded-2xl border border-gray-400 bg-emerald-100 p-3">
+      <ul className="grid grid-cols-2 gap-3">
+        {children.map((child) => (
+          <li key={child.id} className="min-w-0">
+            <Toggle
+              pressed={selectedChild?.id === child.id}
+              onPressedChange={(pressed) => {
+                if (pressed) onSelect(child, depth);
+                else onDeselect(depth);
+              }}
+              className={chipClass}
+            >
+              {child.label}
+            </Toggle>
+          </li>
+        ))}
+      </ul>
+      {selectedChild && selectedChild.apiId !== undefined && (
+        <SubsectorPanel
+          parent={selectedChild}
+          path={path.slice(1)}
+          depth={depth + 1}
+          onSelect={onSelect}
+          onDeselect={onDeselect}
+        />
       )}
-      {hasApiId && childrenQuery.isError && (
-        <div className="py-2 text-xs text-red-800" role="alert">
-          <p>{childrenQuery.error.message}</p>
-          <button
-            type="button"
-            onClick={() => void childrenQuery.refetch()}
-            className="mt-1 underline"
-          >
-            Retry loading sub-sectors
-          </button>
-        </div>
-      )}
-    </li>
+    </div>
   );
 }
 
@@ -121,36 +126,81 @@ export function SectorFilter({
   onChange,
 }: SectorFilterProps) {
   const labelId = useId();
+  const [selectedPath, setSelectedPath] = useState<SectorOption[]>([]);
+
+  const handleSelect = (sector: SectorOption, depth: number) => {
+    const nextPath = [...selectedPath.slice(0, depth + 1), sector];
+    setSelectedPath(nextPath);
+    onChange(sector);
+  };
+
+  const handleDeselect = (depth: number) => {
+    const parent = selectedPath[depth];
+    if (!parent) return;
+    setSelectedPath((path) => path.slice(0, depth + 1));
+    onChange(parent);
+  };
+
+  const activeRoot =
+    selectedPath[0] ?? sectors.find((sector) => sector.id === selected);
 
   return (
     <div
-      className="flex flex-col gap-1.25"
+      className="flex flex-col gap-2"
       role="group"
       aria-labelledby={labelId}
     >
       <div className="flex items-end justify-between">
-        <span className="text-base leading-6 text-black">Sectors</span>
+        <span id={labelId} className="text-sm leading-5 text-black">
+          Sectors
+        </span>
         <Button
           type="button"
           variant="ghost"
-          onClick={() => onChange(null)}
-          className={`h-auto p-0 text-[0.625rem] font-normal leading-4 text-black hover:bg-transparent hover:underline`}
+          onClick={() => {
+            setSelectedPath([]);
+            onChange(null);
+          }}
+          className="h-auto p-0 text-xs font-normal leading-5 text-black hover:bg-transparent hover:underline"
         >
           Clear all
         </Button>
       </div>
 
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-7.5 px-3 py-2.5">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-4 px-2 py-2">
         {sectors.map((sector) => (
-          <SectorTreeItem
-            key={sector.id}
-            sector={sector}
-            selected={selected}
-            onChange={onChange}
-            depth={0}
-          />
+          <li key={sector.id} className="min-w-0">
+            <Toggle
+              pressed={
+                selectedPath[0]?.id === sector.id ||
+                (!selectedPath.length && selected === sector.id)
+              }
+              onPressedChange={(pressed) => {
+                if (pressed) {
+                  setSelectedPath([sector]);
+                  onChange(sector);
+                } else if (selectedPath[0]?.id === sector.id) {
+                  setSelectedPath([]);
+                  onChange(null);
+                }
+              }}
+              className={chipClass}
+            >
+              {sector.label}
+            </Toggle>
+          </li>
         ))}
       </ul>
+
+      {activeRoot?.apiId !== undefined && (
+        <SubsectorPanel
+          parent={activeRoot}
+          path={selectedPath.slice(1)}
+          depth={0}
+          onSelect={handleSelect}
+          onDeselect={handleDeselect}
+        />
+      )}
     </div>
   );
 }

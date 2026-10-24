@@ -34,13 +34,14 @@ import {
     toYearOptions,
 } from "@/lib/mappers/profile";
 import {cn} from "@/lib/utils";
+import {useYearRanges} from "@/hooks/use-year-ranges";
 
 
 const PERIOD_SUBTITLE = "Referenced Period - Projected Period";
 
-
 export default function ClimateProfile() {
     const reference = useProfileReference();
+    const years = useYearRanges();
 
     // What's currently selected in the form
     const [filters, setFilters] = useState<ProfileFilters>({
@@ -88,13 +89,13 @@ export default function ClimateProfile() {
     );
 
     const historicalYears = useMemo(
-        () => reference.data ? toYearOptions(reference.data.year_ranges?.historical) : [],
-        [reference.data]
+        () => (years.ranges ? toYearOptions(years.ranges.historical) : []),
+        [years.ranges]
     );
 
     const futureYears = useMemo(
-        () => reference.data ? toYearOptions(reference.data.year_ranges?.future) : [],
-        [reference.data]
+        () => (years.ranges ? toYearOptions(years.ranges.future) : []),
+        [years.ranges]
     );
 
     const handleFilterChange = (id: string, value: string | null) => {
@@ -203,7 +204,7 @@ export default function ClimateProfile() {
                 <div
                     className={cn("mt-8 flex flex-col gap-8 transition-opacity", profile.isFetching && "opacity-60")}>
                     <div className="grid gap-6 lg:grid-cols-[628fr_519fr]">
-                        <ProfileCard title="Average temperature per month" description={PERIOD_SUBTITLE}>
+                        <ProfileCard title={`Average ${submitted?.variable} per month`} description={PERIOD_SUBTITLE}>
                             <TemperatureLineChart
                                 data={view.monthly}
                                 xKey="month"
