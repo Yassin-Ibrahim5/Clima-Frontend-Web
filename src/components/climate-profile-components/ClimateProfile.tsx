@@ -38,9 +38,6 @@ import {useYearRanges} from "@/hooks/use-year-ranges";
 
 
 const PERIOD_SUBTITLE = "Referenced Period - Projected Period";
-const EMPTY_PERIOD = {from: "", to: ""};
-const UNAVAILABLE_YEARS_MESSAGE =
-    "The backend didn't return the available year ranges (year_ranges), so the period selectors can't be filled.";
 
 export default function ClimateProfile() {
     const reference = useProfileReference();
@@ -207,7 +204,7 @@ export default function ClimateProfile() {
                 <div
                     className={cn("mt-8 flex flex-col gap-8 transition-opacity", profile.isFetching && "opacity-60")}>
                     <div className="grid gap-6 lg:grid-cols-[628fr_519fr]">
-                        <ProfileCard title="Average temperature per month" description={PERIOD_SUBTITLE}>
+                        <ProfileCard title={`Average ${submitted?.variable} per month`} description={PERIOD_SUBTITLE}>
                             <TemperatureLineChart
                                 data={view.monthly}
                                 xKey="month"
