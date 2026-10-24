@@ -4,16 +4,24 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { LoaderCircle, Upload } from "lucide-react";
 import { ActionButton } from "@/components/shared-components/ActionButton";
-import { FilterSelect, type FilterOption } from "@/components/shared-components/FilterSelect";
+import {
+  FilterSelect,
+  type FilterOption,
+} from "@/components/shared-components/FilterSelect";
 import { PageHeader } from "@/components/shared-components/PageHeader";
 import { ProfileCard } from "@/components/shared-components/ProfileCard";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getRootSectors, getSectorChildren, uploadRiskRaster } from "@/lib/api/risk-rasters";
+import {
+  getRootSectors,
+  getSectorChildren,
+  uploadRiskRaster,
+} from "@/lib/api/risk-rasters";
 import type { sector } from "@/lib/api/types/risk-rasters";
+import { HISTORICAL_CUTOFF_YEAR, SCENARIO_OPTIONS } from "@/lib/risk-map-data";
 
 const TEMPORAL_RESOLUTIONS: FilterOption[] = [
-  { value: "annual", label: "Annual" },
+  { value: "yearly", label: "Annual" },
   { value: "monthly", label: "Monthly" },
 ];
 
@@ -33,6 +41,7 @@ export default function RiskUploadPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const isHistoricalYear = year !== "" && Number(year) < HISTORICAL_CUTOFF_YEAR;
 
   const rootSectorsQuery = useQuery({
     queryKey: ["risk-upload", "root-sectors"],
@@ -98,6 +107,17 @@ export default function RiskUploadPage() {
     setFile(nextFile);
   };
 
+  const handleYearChange = (value: string) => {
+    setYear(value);
+    setScenario(
+      value !== "" && Number(value) < HISTORICAL_CUTOFF_YEAR
+        ? "historical"
+        : "",
+    );
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
@@ -118,8 +138,11 @@ export default function RiskUploadPage() {
       return;
     }
 
-    if (![scenario, hazard, hazardNameEn, hazardNameAr].every((value) => value.trim())) {
-      setErrorMessage("Complete the scenario and all hazard fields.");
+    if (
+      (!isHistoricalYear && !scenario.trim()) ||
+      ![hazard, hazardNameEn, hazardNameAr].every((value) => value.trim())
+    ) {
+      setErrorMessage("Choose a scenario and complete all hazard fields.");
       return;
     }
 
@@ -144,12 +167,13 @@ export default function RiskUploadPage() {
         hazard_name_ar: hazardNameAr.trim(),
         hazard_name_en: hazardNameEn.trim(),
         year: Number(year),
-        scenario: scenario.trim(),
+        scenario: isHistoricalYear ? "historical" : scenario.trim(),
         temporal_resolution: temporalResolution,
       });
 
       setSuccessMessage(
-        response.message || `GeoTIFF uploaded successfully (layer ${response.layer_id}).`,
+        response.message ||
+          `GeoTIFF uploaded successfully (layer ${response.layer_id}).`,
       );
     } catch (error) {
       setErrorMessage(
@@ -186,11 +210,14 @@ export default function RiskUploadPage() {
               required
               disabled={isUploading}
               className={`${fieldClassName} h-auto min-h-12 cursor-pointer py-2 file:mr-3 file:cursor-pointer`}
-              onChange={(event) => handleFileChange(event.currentTarget.files?.[0])}
+              onChange={(event) =>
+                handleFileChange(event.currentTarget.files?.[0])
+              }
             />
             {file && (
               <p className="text-xs text-gray-600">
-                Selected: {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)
+                Selected: {file.name} ({(file.size / (1024 * 1024)).toFixed(2)}{" "}
+                MB)
               </p>
             )}
             {fileError && (
@@ -241,7 +268,8 @@ export default function RiskUploadPage() {
                 value: String(child.id),
                 label: child.name_en,
               }));
-              const label = index === 0 ? "Subsector" : `Subsector level ${index + 1}`;
+              const label =
+                index === 0 ? "Subsector" : `Subsector level ${index + 1}`;
 
               return (
                 <div key={parent.id} className="flex flex-col gap-2">
@@ -250,16 +278,24 @@ export default function RiskUploadPage() {
                     id={`subsector-${index + 1}`}
                     label={`Choose ${label.toLowerCase()}`}
                     options={options}
-                    value={selectedPath[index + 1] ? String(selectedPath[index + 1].id) : ""}
+                    value={
+                      selectedPath[index + 1]
+                        ? String(selectedPath[index + 1].id)
+                        : ""
+                    }
                     disabled={
                       isUploading ||
                       childrenQuery.isPending ||
                       childrenQuery.isError
                     }
-                    onValueChange={(_, value) => handleChildChange(index, value)}
+                    onValueChange={(_, value) =>
+                      handleChildChange(index, value)
+                    }
                   />
                   {childrenQuery.isPending && (
-                    <p className="text-xs text-gray-600">Loading subsectors...</p>
+                    <p className="text-xs text-gray-600">
+                      Loading subsectors...
+                    </p>
                   )}
                   {childrenQuery.isError && (
                     <div className="text-xs text-red-700" role="alert">
@@ -320,26 +356,43 @@ export default function RiskUploadPage() {
                 required
                 value={year}
                 disabled={isUploading}
-                onChange={(event) => setYear(event.currentTarget.value)}
+                onChange={(event) =>
+                  handleYearChange(event.currentTarget.value)
+                }
                 className={fieldClassName}
               />
             </div>
+            {isHistoricalYear ? (
+              <div className="flex flex-col gap-2">
+                <Label className="text-sm text-gray-950">Scenario</Label>
+                <p
+                  className="flex h-10 items-center rounded-2xl border border-gray-500 bg-gray-100 px-3 text-sm text-gray-600"
+                  role="status"
+                >
+                  Historical (not applicable)
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <Label className="text-sm text-gray-950">Scenario</Label>
+                <FilterSelect
+                  id="scenario"
+                  label="Choose a scenario"
+                  options={SCENARIO_OPTIONS}
+                  value={scenario}
+                  disabled={isUploading}
+                  onValueChange={(_, value) => {
+                    setScenario(value);
+                    setErrorMessage(null);
+                    setSuccessMessage(null);
+                  }}
+                />
+              </div>
+            )}
             <div className="flex flex-col gap-2">
-              <Label htmlFor="scenario" className="text-sm text-gray-950">
-                Scenario
+              <Label className="text-sm text-gray-950">
+                Temporal resolution
               </Label>
-              <Input
-                id="scenario"
-                required
-                value={scenario}
-                disabled={isUploading}
-                onChange={(event) => setScenario(event.currentTarget.value)}
-                placeholder="e.g. RCP4.5"
-                className={fieldClassName}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label className="text-sm text-gray-950">Temporal resolution</Label>
               <FilterSelect
                 id="temporal-resolution"
                 label="Choose temporal resolution"

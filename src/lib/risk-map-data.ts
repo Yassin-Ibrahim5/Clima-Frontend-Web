@@ -1,5 +1,6 @@
 import type { FilterConfig } from "@/components/shared-components/FilterSelect";
 import type { LegendItem } from "@/components/shared-components/MapLegend";
+import type { RiskLayerSummary } from "@/lib/api";
 
 export interface SectorOption {
   id: string;
@@ -21,17 +22,119 @@ export const SECTORS: SectorOption[] = [
   { id: "entertainment", label: "Entertainment" },
 ];
 
-// TODO: 'options' are placeholders: will populate from API ({value, label}[])
+export const SCENARIO_OPTIONS = [
+  { label: "no scenario", value: "no scenario" },
+  { label: "ssp1", value: "ssp1" },
+  { label: "ssp2", value: "ssp2" },
+  { label: "ssp5", value: "ssp5" },
+  { label: "other", value: "other" },
+];
+
 export const FILTERS: FilterConfig[] = [
-  { id: "scenario", label: "Scenario", options: [] },
+  { id: "scenario", label: "Scenario", options: SCENARIO_OPTIONS },
   { id: "year", label: "Year", options: [] },
 ];
 
-// TODO: legend items are placeholders: will populate with different values depending on climate metric
-export const LEGEND_ITEMS: LegendItem[] = [
-  { label: "Very Scarce", range: "0 - 11.7 mm/day", color: "bg-amber-100" },
-  { label: "Low", range: "11.7 - 23.4 mm/day", color: "bg-green-200" },
-  { label: "Medium", range: "23.4 - 35.1 mm/day", color: "bg-teal-400" },
-  { label: "High", range: "35.1 - 46.8 mm/day", color: "bg-cyan-600" },
-  { label: "Very Heavy", range: "46.8 - 58.5 mm/day", color: "bg-blue-900" },
-];
+export const HISTORICAL_CUTOFF_YEAR = 2024;
+
+const CLASS_COLORS = ["#F8E9C7", "#B9D99A", "#41B6A6", "#168AAD", "#174A7E"];
+
+function getText(band: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = band[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+function getNumber(band: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = band[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && value.trim()) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return undefined;
+}
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(
+    value,
+  );
+}
+
+function bandRange(band: Record<string, unknown>) {
+  const explicitRange = getText(band, ["range", "range_label", "value_range"]);
+  if (explicitRange) return explicitRange;
+
+  const minimum = getNumber(band, [
+    "min",
+    "minimum",
+    "min_value",
+    "lower",
+    "lower_bound",
+    "from",
+  ]);
+  const maximum = getNumber(band, [
+    "max",
+    "maximum",
+    "max_value",
+    "upper",
+    "upper_bound",
+    "to",
+  ]);
+
+  if (minimum !== undefined && maximum !== undefined) {
+    return `${formatNumber(minimum)} – ${formatNumber(maximum)}`;
+  }
+  if (minimum !== undefined) return `≥ ${formatNumber(minimum)}`;
+  if (maximum !== undefined) return `≤ ${formatNumber(maximum)}`;
+  return "Range unavailable";
+}
+
+export function getRiskLayerLegend(layer: RiskLayerSummary): LegendItem[] {
+  if (Array.isArray(layer.classification) && layer.classification.length > 0) {
+    return layer.classification.map((band, index) => {
+      const label = getText(band, [
+        "label",
+        "name",
+        "class_name",
+        "class_label",
+        "risk_level",
+        "risk",
+        "level",
+        "category",
+        "title",
+      ]);
+      const color = getText(band, [
+        "color",
+        "color_hex",
+        "colour",
+        "hex",
+        "fill",
+        "fill_color",
+      ]);
+
+      return {
+        label: label ?? `Class ${index + 1}`,
+        range: bandRange(band),
+        swatchColor: color ?? CLASS_COLORS[index % CLASS_COLORS.length],
+      };
+    });
+  }
+
+  return [
+    {
+      label: "Raster value",
+      range: `${formatNumber(layer.scaled_min)} – ${formatNumber(layer.scaled_max)}`,
+      swatchColor: CLASS_COLORS[2],
+    },
+  ];
+}
+
+export function getRiskLayerLegendTitle(layer: RiskLayerSummary) {
+  const details = [layer.year, layer.scenario].filter(Boolean).join(" · ");
+  return `${layer.hazard_name_en || layer.hazard_code} Risk Legend${details ? ` · ${details}` : ""}`;
+}

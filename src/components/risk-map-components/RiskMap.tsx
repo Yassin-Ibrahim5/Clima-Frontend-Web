@@ -1,6 +1,12 @@
 "use client";
 
-import { FILTERS, LEGEND_ITEMS, SECTORS } from "@/lib/risk-map-data";
+import {
+  FILTERS,
+  HISTORICAL_CUTOFF_YEAR,
+  getRiskLayerLegend,
+  getRiskLayerLegendTitle,
+  SECTORS,
+} from "@/lib/risk-map-data";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import dynamic from "next/dynamic";
@@ -72,34 +78,50 @@ export default function RiskMap() {
           rootApiId: sector.id,
         }))
       : SECTORS;
-  const filterConfigs = FILTERS.map((filter) =>
-    filter.id === "year"
-      ? {
-          ...filter,
-          label: yearsQuery.isFetching
-            ? "Year (loading...)"
-            : yearsQuery.isSuccess && yearsQuery.data.years.length === 0
-              ? "No years available"
-              : filter.label,
-          disabled:
-            selectedSector?.apiId === undefined ||
-            yearsQuery.isFetching ||
-            yearsQuery.isError ||
-            (yearsQuery.isSuccess && yearsQuery.data.years.length === 0),
-          options:
-            yearsQuery.data?.years.map((year) => ({
-              value: String(year),
-              label: String(year),
-            })) ?? [],
-        }
-      : filter,
-  );
+  const selectedYear = filters.year ? Number(filters.year) : undefined;
+  const isHistoricalYear =
+    selectedYear !== undefined && selectedYear < HISTORICAL_CUTOFF_YEAR;
+  const filterConfigs = FILTERS.flatMap((filter) => {
+    if (filter.id === "scenario" && isHistoricalYear) return [];
+    if (filter.id !== "year") return [filter];
+
+    return [
+      {
+        ...filter,
+        label: yearsQuery.isFetching
+          ? "Year (loading...)"
+          : yearsQuery.isSuccess && yearsQuery.data.years.length === 0
+            ? "No years available"
+            : filter.label,
+        disabled:
+          selectedSector?.apiId === undefined ||
+          yearsQuery.isFetching ||
+          yearsQuery.isError ||
+          (yearsQuery.isSuccess && yearsQuery.data.years.length === 0),
+        options:
+          yearsQuery.data?.years.map((year) => ({
+            value: String(year),
+            label: String(year),
+          })) ?? [],
+      },
+    ];
+  });
 
   const handleFilterChange = (id: string, value: string | null) => {
-    setFilters((prevFilters) => ({
-      ...prevFilters,
-      [id]: value,
-    }));
+    setFilters((prevFilters) => {
+      if (id !== "year") {
+        return { ...prevFilters, [id]: value };
+      }
+
+      const year = value ? Number(value) : undefined;
+      const historical = year !== undefined && year < HISTORICAL_CUTOFF_YEAR;
+
+      return {
+        ...prevFilters,
+        year: value,
+        scenario: historical ? "historical" : "",
+      };
+    });
   };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -125,15 +147,22 @@ export default function RiskMap() {
 
     const rootApiId = selectedSector.rootApiId ?? selectedSector.apiId;
     const isRootSector = rootApiId === selectedSector.apiId;
+    const scenario =
+      year !== undefined && year < HISTORICAL_CUTOFF_YEAR
+        ? "historical"
+        : filters.scenario?.trim();
     const params: RiskLayersParams = {
       sector_id: rootApiId,
       subsector_id: isRootSector ? undefined : selectedSector.apiId,
       year,
-      scenario: filters.scenario || undefined,
+      ...(scenario ? { scenario } : {}),
       limit: 20,
     };
     layersMutation.mutate(params);
   };
+
+  const displayedLayers = layersMutation.data?.layers ?? [];
+  const displayedLayer = displayedLayers[displayedLayers.length - 1];
 
   return (
     <main
@@ -202,9 +231,7 @@ export default function RiskMap() {
             </p>
           )}
           <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-[#e8eee5]">
-            <RiskLeafletMap
-              layers={layersMutation.data?.layers ?? []}
-            />
+            <RiskLeafletMap layers={displayedLayers} />
             {layersMutation.isPending && (
               <div
                 className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm text-gray-800"
@@ -235,6 +262,11 @@ export default function RiskMap() {
           )}
         </section>
         <aside className="grid gap-5 md:grid-cols-2 md:items-start xl:w-80 xl:shrink-0 xl:grid-cols-1">
+          {isHistoricalYear && (
+            <p className="rounded-xl border border-gray-500 bg-gray-50 px-4 py-3 text-sm text-gray-800">
+              Scenario: Historical (not applicable)
+            </p>
+          )}
           <FiltersPanel
             sectors={sectors}
             selectedSector={selectedSector?.id ?? null}
@@ -249,7 +281,12 @@ export default function RiskMap() {
             onFilterChange={handleFilterChange}
             onSubmit={handleSubmit}
           />
-          <MapLegend items={LEGEND_ITEMS} />
+          {displayedLayer && (
+            <MapLegend
+              title={getRiskLayerLegendTitle(displayedLayer)}
+              items={getRiskLayerLegend(displayedLayer)}
+            />
+          )}
         </aside>
       </div>
     </main>

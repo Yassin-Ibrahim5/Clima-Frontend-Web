@@ -1,7 +1,7 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { MapContainer, TileLayer, ImageOverlay, useMap } from "react-leaflet";
 import type { LatLngBoundsExpression, LatLngTuple } from "leaflet";
 import type { RiskLayerSummary } from "@/lib/api";
@@ -23,8 +23,19 @@ function FitEgyptBounds() {
 }
 
 export function RiskLeafletMap({ layers }: { layers: RiskLayerSummary[] }) {
+  const [mountId, setMountId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const id = Math.random();
+    queueMicrotask(() => setMountId(id));
+    return () => setMountId(null);
+  }, []);
+
+  if (mountId === null) return null;
+
   return (
     <MapContainer
+      key={mountId}
       center={EGYPT_CENTER}
       zoom={5}
       minZoom={4}
