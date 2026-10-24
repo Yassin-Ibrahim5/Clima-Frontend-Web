@@ -8,6 +8,7 @@ export const MAIN_NAV = [
     {label: "Comparison", href: "/comparison", icon: Scale},
     {label: "Dashboard", href: "/dashboard", icon: ChartColumnBig},
     {label: "Risk Upload", href: "/risk-upload", icon: Upload},
+    {label: "NetCDF Upload", href: "/netcdf-upload", icon: Upload},
 ]
 
 export const ACCOUNT_NAV = [
