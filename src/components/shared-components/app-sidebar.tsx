@@ -73,7 +73,15 @@ export function AppSidebar() {
                 className="min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-0 lg:flex-none lg:flex-col lg:overflow-visible">
                 <SidebarMenu className="flex-row gap-1 lg:flex-col">
                     {MAIN_NAV.map((item) => (
-                        <NavTab key={item.label} item={item} active={pathname === item.href}/>
+                        <NavTab
+                            key={item.label}
+                            item={item}
+                            active={
+                                pathname === item.href ||
+                                (item.href === "/upload" &&
+                                    (pathname === "/risk-upload" || pathname === "/netcdf-upload"))
+                            }
+                        />
                     ))}
                 </SidebarMenu>
             </SidebarContent>
