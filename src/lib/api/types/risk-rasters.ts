@@ -95,6 +95,8 @@ export interface RiskLayerDetailResponse {
 export interface RiskUploadInput {
   /** `.tif` or `.tiff` */
   file: File;
+  sector_id: number;
+  subsector_id: number;
   sector: string;
   sector_name_ar: string;
   sector_name_en: string;
