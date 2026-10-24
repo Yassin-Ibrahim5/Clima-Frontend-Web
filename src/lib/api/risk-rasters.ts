@@ -13,6 +13,9 @@ import type {
   rootSectorResponse,
   sectorChildrenResponse,
 } from "./types";
+
+export const ROOT_SECTORS_QUERY_KEY = ["risk-map", "root-sectors"] as const;
+
 export const getRootSectors = (signal?: AbortSignal) =>
   get<rootSectorResponse>("/sectors/roots", undefined, signal);
 

@@ -23,7 +23,7 @@ export const SECTORS: SectorOption[] = [
 ];
 
 export const SCENARIO_OPTIONS = [
-  { label: "no scenario", value: "no scenario" },
+  { label: "no scenario", value: "" },
   { label: "ssp1", value: "ssp1" },
   { label: "ssp2", value: "ssp2" },
   { label: "ssp5", value: "ssp5" },

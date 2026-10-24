@@ -33,17 +33,17 @@ export function FiltersPanel({
     <ProfileCard
       variant="info"
       title={"Filters"}
-      className={`gap-3.5 px-4 py-6`}
+      className="gap-4 px-5 py-6 sm:px-6"
       titleClassName={`font-medium`}
     >
-      <form onSubmit={onSubmit} className={`flex flex-col gap-3.5`}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <SectorFilter
           sectors={sectors}
           selected={selectedSector}
           onChange={onSectorChange}
         />
-        <Separator className={`bg-gray-500`} />
-        <div className="grid grid-cols-2 gap-4 py-2.5">
+        <Separator className="bg-gray-500" />
+        <div className="grid grid-cols-1 gap-4 py-2.5 sm:grid-cols-2">
           {filters?.map((f) => (
             <FilterSelect
               key={f.id}
@@ -53,6 +53,7 @@ export function FiltersPanel({
               disabled={f.disabled}
               value={values[f.id] ?? ""}
               onValueChange={onFilterChange}
+              triggerClassName="text-sm"
             />
           ))}
         </div>

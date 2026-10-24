@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import {
   getRootSectors,
   getSectorChildren,
+  ROOT_SECTORS_QUERY_KEY,
   uploadRiskRaster,
 } from "@/lib/api/risk-rasters";
 import type { sector } from "@/lib/api/types/risk-rasters";
@@ -44,8 +45,10 @@ export default function RiskUploadPage() {
   const isHistoricalYear = year !== "" && Number(year) < HISTORICAL_CUTOFF_YEAR;
 
   const rootSectorsQuery = useQuery({
-    queryKey: ["risk-upload", "root-sectors"],
+    queryKey: ROOT_SECTORS_QUERY_KEY,
     queryFn: ({ signal }) => getRootSectors(signal),
+    staleTime: Infinity,
+    gcTime: Infinity,
   });
 
   const childrenQueries = useQueries({
@@ -59,7 +62,10 @@ export default function RiskUploadPage() {
   const rootSectors = rootSectorsQuery.data?.sectors ?? [];
   const rootOptions: FilterOption[] = rootSectors.map((item) => ({
     value: String(item.id),
-    label: item.name_en,
+    label:
+      item.name_en.split(" ")[1] == "hierarchy"
+        ? item.name_en.split(" ")[0]
+        : item.name_en.split(" ")[0] + " " + item.name_en.split(" ")[1],
   }));
   const lastSelected = selectedPath[selectedPath.length - 1];
   const lastChildrenQuery = childrenQueries[childrenQueries.length - 1];
