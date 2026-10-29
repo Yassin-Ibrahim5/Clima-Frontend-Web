@@ -58,7 +58,7 @@ export default function Dashboard() {
     const heat = useMapPoints(queries?.heat ?? null);
 
 
-    const layers = useMemo(() => riskLayers.data?.results ?? [], [riskLayers.data]);
+    const layers = useMemo(() => riskLayers.data?.layers ?? [], [riskLayers.data]);
     const sectors = useMemo(() => toSectorRisks(layers), [layers]);
     const priority = useMemo(() => toPriorityGovernorates(queries ? heat.data : undefined), [queries, heat.data]);
     const changes = useMemo(
