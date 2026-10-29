@@ -23,6 +23,7 @@ import {
     type GovernorateShapes,
     type MapPoint,
 } from "@/lib/mappers/climate-map";
+import { EgyptMask, LockToEgypt } from "./EgyptBounds";
 
 const EGYPT_CENTER: LatLngTuple = [26.8, 30.0];
 
@@ -136,7 +137,8 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
             key={mountId}
             center={EGYPT_CENTER}
             zoom={6}
-            minZoom={5}
+            maxBoundsViscosity={1}
+
             scrollWheelZoom
             className="h-full w-full"
         >
@@ -149,6 +151,8 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
                     opacity={b === "satellite" && blended ? 0.55 : 1}
                 />
             ))}
+            <LockToEgypt />
+            <EgyptMask />
             <FitToPoints points={points} focusCode={focusCode} focusBounds={focusBounds} />
 
             {/* Governorates without data: neutral grey */}

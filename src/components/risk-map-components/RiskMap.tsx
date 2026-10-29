@@ -1,301 +1,303 @@
 "use client";
 
+import type {SectorOption} from "@/lib/risk-map-data";
 import {
-  FILTERS,
-  HISTORICAL_CUTOFF_YEAR,
-  getRiskLayerLegend,
-  getRiskLayerLegendTitle,
-  SECTORS,
+    FILTERS,
+    getRiskLayerLegend,
+    getRiskLayerLegendTitle,
+    HISTORICAL_CUTOFF_YEAR,
+    SECTORS,
 } from "@/lib/risk-map-data";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import {useMutation, useQuery} from "@tanstack/react-query";
+import {type FormEvent, useState} from "react";
 import dynamic from "next/dynamic";
-import type { RiskLayersParams } from "@/lib/api";
-import { PageHeader } from "@/components/shared-components/PageHeader";
-import { ActionButton } from "@/components/shared-components/ActionButton";
-import { Download } from "lucide-react";
-import { FiltersPanel } from "@/components/risk-map-components/FiltersPanel";
-import { MapLegend } from "@/components/shared-components/MapLegend";
-import { ErrorNotice } from "@/components/shared-components/QueryStatus";
+import type {RiskLayersParams} from "@/lib/api";
+import {PageHeader} from "@/components/shared-components/PageHeader";
+import {ActionButton} from "@/components/shared-components/ActionButton";
+import {Download} from "lucide-react";
+import {FiltersPanel} from "@/components/risk-map-components/FiltersPanel";
+import {MapLegend} from "@/components/shared-components/MapLegend";
+import {ErrorNotice} from "@/components/shared-components/QueryStatus";
 import {
-  getAvailableYearInSubSector,
-  getRiskLayers,
-  getRootSectors,
-  ROOT_SECTORS_QUERY_KEY,
+    getAvailableYearInSubSector,
+    getRiskLayers,
+    getRootSectors,
+    ROOT_SECTORS_QUERY_KEY,
 } from "@/lib/api/risk-rasters";
-import type { SectorOption } from "@/lib/risk-map-data";
 
 const RiskLeafletMap = dynamic(
-  () =>
-    import("@/components/risk-map-components/RiskLeafletMap").then(
-      (module) => module.RiskLeafletMap,
-    ),
-  {
-    ssr: false,
-    loading: () => <div className="h-full w-full bg-[#e8eee5]" />,
-  },
+    () =>
+        import("@/components/risk-map-components/RiskLeafletMap").then(
+            (module) => module.RiskLeafletMap,
+        ),
+    {
+        ssr: false,
+        loading: () => <div className="h-full w-full bg-[#e8eee5]"/>,
+    },
 );
 
 const initialFilters: Record<string, string | null> = Object.fromEntries(
-  FILTERS.map((filter) => [filter.id, ""]),
+    FILTERS.map((filter) => [filter.id, ""]),
 );
 
 export default function RiskMap() {
-  const sectorsQuery = useQuery({
-    queryKey: ROOT_SECTORS_QUERY_KEY,
-    queryFn: ({ signal }) => getRootSectors(signal),
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
-  const [filters, setFilters] =
-    useState<Record<string, string | null>>(initialFilters);
-
-  const [selectedSector, setSelectedSector] = useState<SectorOption | null>(
-    null,
-  );
-
-  const yearsQuery = useQuery({
-    queryKey: ["risk-map", "subsector-years", selectedSector?.apiId],
-    queryFn: ({ signal }) => {
-      if (selectedSector?.apiId === undefined) {
-        throw new Error("Select a sub-sector before loading available years.");
-      }
-      return getAvailableYearInSubSector(selectedSector.apiId, signal);
-    },
-    enabled: selectedSector?.apiId !== undefined,
-    staleTime: Infinity,
-  });
-
-  const layersMutation = useMutation({
-    mutationFn: (params: RiskLayersParams) => getRiskLayers(params),
-  });
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const sectors =
-    Array.isArray(sectorsQuery.data?.sectors) &&
-    sectorsQuery.data.sectors.length > 0
-      ? sectorsQuery.data.sectors.map((sector) => ({
-          id: sector.code,
-          label:
-            sector.name_en.split(" ")[1] == "hierarchy"
-              ? sector.name_en.split(" ")[0]
-              : sector.name_en.split(" ")[0] +
-                " " +
-                sector.name_en.split(" ")[1],
-          apiId: sector.id,
-          rootApiId: sector.id,
-        }))
-      : SECTORS;
-  const selectedYear = filters.year ? Number(filters.year) : undefined;
-  const isHistoricalYear =
-    selectedYear !== undefined && selectedYear < HISTORICAL_CUTOFF_YEAR;
-  const filterConfigs = FILTERS.flatMap((filter) => {
-    if (filter.id === "scenario" && isHistoricalYear) return [];
-    if (filter.id !== "year") return [filter];
-
-    return [
-      {
-        ...filter,
-        label: yearsQuery.isFetching
-          ? "Year (loading...)"
-          : yearsQuery.isSuccess && yearsQuery.data.years.length === 0
-            ? "No years available"
-            : filter.label,
-        disabled:
-          selectedSector?.apiId === undefined ||
-          yearsQuery.isFetching ||
-          yearsQuery.isError ||
-          (yearsQuery.isSuccess && yearsQuery.data.years.length === 0),
-        options:
-          yearsQuery.data?.years.map((year) => ({
-            value: String(year),
-            label: String(year),
-          })) ?? [],
-      },
-    ];
-  });
-
-  const handleFilterChange = (id: string, value: string | null) => {
-    setFilters((prevFilters) => {
-      if (id !== "year") {
-        return { ...prevFilters, [id]: value };
-      }
-
-      const year = value ? Number(value) : undefined;
-      const historical = year !== undefined && year < HISTORICAL_CUTOFF_YEAR;
-
-      return {
-        ...prevFilters,
-        year: value,
-        scenario: historical ? "historical" : "",
-      };
+    const sectorsQuery = useQuery({
+        queryKey: ROOT_SECTORS_QUERY_KEY,
+        queryFn: ({signal}) => getRootSectors(signal),
+        staleTime: Infinity,
+        gcTime: Infinity,
     });
-  };
+    const [filters, setFilters] =
+        useState<Record<string, string | null>>(initialFilters);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!selectedSector) {
-      setSubmitError("Select a sector or sub-sector before updating the map.");
-      return;
-    }
+    const [selectedSector, setSelectedSector] = useState<SectorOption | null>(
+        null,
+    );
 
-    const year = filters.year ? Number(filters.year) : undefined;
-    if (year !== undefined && !Number.isInteger(year)) {
-      setSubmitError("Select a valid year.");
-      return;
-    }
-
-    setSubmitError(null);
-    if (selectedSector.apiId === undefined) {
-      setSubmitError(
-        "The selected sector is missing its API ID. Reload sectors and try again.",
-      );
-      return;
-    }
-
-    const rootApiId = selectedSector.rootApiId ?? selectedSector.apiId;
-    const isRootSector = rootApiId === selectedSector.apiId;
-    const scenario =
-      year !== undefined && year < HISTORICAL_CUTOFF_YEAR
-        ? "historical"
-        : filters.scenario?.trim();
-    const params: RiskLayersParams = {
-      sector_id: rootApiId,
-      subsector_id: isRootSector ? undefined : selectedSector.apiId,
-      year,
-      ...(scenario ? { scenario } : {}),
-      limit: 20,
-    };
-    layersMutation.mutate(params);
-  };
-
-  const displayedLayers = layersMutation.data?.layers ?? [];
-  const displayedLayer = displayedLayers[displayedLayers.length - 1];
-
-  return (
-    <main
-      className={`mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pl-28 lg:pr-8 lg:pt-16`}
-    >
-      <PageHeader
-        title={"Risk Map"}
-        subtitle={
-          "Visualizes risks across governorates, highlighting areas to support informed planning and targeted adaptation measures."
-        }
-        action={
-          <ActionButton variant={"outline"} icon={Download} className={`w-fit`}>
-            Export
-          </ActionButton>
-        }
-      />
-
-      {sectorsQuery.isError && (
-        <ErrorNotice
-          error={sectorsQuery.error}
-          onRetry={() => {
-            void sectorsQuery.refetch();
-          }}
-        />
-      )}
-      {yearsQuery.isError && (
-        <ErrorNotice
-          error={yearsQuery.error}
-          onRetry={() => {
-            void yearsQuery.refetch();
-          }}
-        />
-      )}
-      {submitError && (
-        <p className="mt-4 text-sm text-red-800" role="alert">
-          {submitError}
-        </p>
-      )}
-      {layersMutation.isError && (
-        <ErrorNotice
-          error={layersMutation.error}
-          onRetry={() => {
-            if (layersMutation.variables) {
-              layersMutation.mutate(layersMutation.variables);
+    const yearsQuery = useQuery({
+        queryKey: ["risk-map", "subsector-years", selectedSector?.apiId],
+        queryFn: ({signal}) => {
+            if (selectedSector?.apiId === undefined) {
+                throw new Error("Select a sub-sector before loading available years.");
             }
-          }}
-        />
-      )}
+            return getAvailableYearInSubSector(selectedSector.apiId, signal);
+        },
+        enabled: selectedSector?.apiId !== undefined,
+        staleTime: Infinity,
+    });
 
-      {sectorsQuery.isPending && (
-        <p
-          className="mt-4 text-sm text-gray-700"
-          role="status"
-          aria-live="polite"
+    const layersMutation = useMutation({
+        mutationFn: (params: RiskLayersParams) => getRiskLayers(params),
+    });
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const sectors =
+        Array.isArray(sectorsQuery.data?.sectors) &&
+        sectorsQuery.data.sectors.length > 0
+            ? sectorsQuery.data.sectors.map((sector) => ({
+                id: sector.code,
+                label:
+                    sector.name_en.split(" ")[1] == "hierarchy"
+                        ? sector.name_en.split(" ")[0]
+                        : sector.name_en.split(" ")[0] +
+                        " " +
+                        sector.name_en.split(" ")[1],
+                apiId: sector.id,
+                rootApiId: sector.id,
+            }))
+            : SECTORS;
+    const selectedYear = filters.year ? Number(filters.year) : undefined;
+    const isHistoricalYear =
+        selectedYear !== undefined && selectedYear < HISTORICAL_CUTOFF_YEAR;
+    const filterConfigs = FILTERS.flatMap((filter) => {
+        if (filter.id === "scenario" && isHistoricalYear) return [];
+        if (filter.id !== "year") return [filter];
+
+        return [
+            {
+                ...filter,
+                label: yearsQuery.isFetching
+                    ? "Year (loading...)"
+                    : yearsQuery.isSuccess && yearsQuery.data.years.length === 0
+                        ? "No years available"
+                        : filter.label,
+                disabled:
+                    selectedSector?.apiId === undefined ||
+                    yearsQuery.isFetching ||
+                    yearsQuery.isError ||
+                    (yearsQuery.isSuccess && yearsQuery.data.years.length === 0),
+                options:
+                    yearsQuery.data?.years.map((year) => ({
+                        value: String(year),
+                        label: String(year),
+                    })) ?? [],
+            },
+        ];
+    });
+
+    const handleFilterChange = (id: string, value: string | null) => {
+        setFilters((prevFilters) => {
+            if (id !== "year") {
+                return {...prevFilters, [id]: value};
+            }
+
+            const year = value ? Number(value) : undefined;
+            const historical = year !== undefined && year < HISTORICAL_CUTOFF_YEAR;
+
+            return {
+                ...prevFilters,
+                year: value,
+                scenario: historical ? "historical" : "",
+            };
+        });
+    };
+
+    const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        if (!selectedSector) {
+            setSubmitError("Select a sector or sub-sector before updating the map.");
+            return;
+        }
+
+        const year = filters.year ? Number(filters.year) : undefined;
+        if (year !== undefined && !Number.isInteger(year)) {
+            setSubmitError("Select a valid year.");
+            return;
+        }
+
+        setSubmitError(null);
+        if (selectedSector.apiId === undefined) {
+            setSubmitError(
+                "The selected sector is missing its API ID. Reload sectors and try again.",
+            );
+            return;
+        }
+
+        const rootApiId = selectedSector.rootApiId ?? selectedSector.apiId;
+        const isRootSector = rootApiId === selectedSector.apiId;
+        const scenario =
+            year !== undefined && year < HISTORICAL_CUTOFF_YEAR
+                ? "historical"
+                : filters.scenario?.trim();
+        const params: RiskLayersParams = {
+            sector_id: rootApiId,
+            subsector_id: isRootSector ? undefined : selectedSector.apiId,
+            year,
+            ...(scenario ? {scenario} : {}),
+            limit: 20,
+        };
+        layersMutation.mutate(params);
+    };
+
+    const displayedLayers = layersMutation.data?.layers ?? [];
+    const displayedLayer = displayedLayers[displayedLayers.length - 1];
+
+    return (
+        <main
+            className={`mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pl-28 lg:pr-8 lg:pt-16`}
         >
-          Loading sectors
-        </p>
-      )}
-
-      <div className="mt-10 flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-11">
-        <section className="min-w-0 flex-1" aria-label={`Risk Map`}>
-          {layersMutation.data && (
-            <p className="mb-3 text-sm text-gray-800" role="status">
-              {layersMutation.data.count} risk layer
-              {layersMutation.data.count === 1 ? "" : "s"} found.
-            </p>
-          )}
-          <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-[#e8eee5]">
-            <RiskLeafletMap layers={displayedLayers} />
-            {layersMutation.isPending && (
-              <div
-                className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm text-gray-800"
-                role="status"
-              >
-                Loading risk layers…
-              </div>
-            )}
-            {!layersMutation.isPending &&
-              layersMutation.data?.layers.length === 0 && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] mx-auto w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow">
-                  No risk layers match these filters.
-                </div>
-              )}
-            {!layersMutation.isPending && !layersMutation.data && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] mx-auto w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow">
-                Select filters and update to view risk layers.
-              </div>
-            )}
-          </div>
-          {layersMutation.data?.layers.some(
-            (layer) => !layer.leaflet_bounds,
-          ) && (
-            <p className="mt-2 text-sm text-amber-900" role="alert">
-              Some risk layers could not be positioned because their map bounds
-              are missing.
-            </p>
-          )}
-        </section>
-        <aside className="grid min-w-0 gap-5 md:grid-cols-1 md:items-start xl:w-[22rem] xl:shrink-0">
-          {isHistoricalYear && (
-            <p className="rounded-xl border border-gray-500 bg-gray-50 px-4 py-3 text-sm text-gray-800">
-              Scenario: Historical (not applicable)
-            </p>
-          )}
-          <FiltersPanel
-            sectors={sectors}
-            selectedSector={selectedSector?.id ?? null}
-            onSectorChange={(sector) => {
-              setSelectedSector(sector);
-              setSubmitError(null);
-              layersMutation.reset();
-              setFilters((previous) => ({ ...previous, year: "" }));
-            }}
-            filters={filterConfigs}
-            values={filters}
-            onFilterChange={handleFilterChange}
-            onSubmit={handleSubmit}
-          />
-          {displayedLayer && (
-            <MapLegend
-              title={getRiskLayerLegendTitle(displayedLayer)}
-              items={getRiskLayerLegend(displayedLayer)}
+            <PageHeader
+                title={"Risk Map"}
+                subtitle={
+                    "Visualizes risks across governorates, highlighting areas to support informed planning and targeted adaptation measures."
+                }
+                action={
+                    <ActionButton variant={"outline"} icon={Download} className={`w-fit`}>
+                        Export
+                    </ActionButton>
+                }
             />
-          )}
-        </aside>
-      </div>
-    </main>
-  );
+
+            {sectorsQuery.isError && (
+                <ErrorNotice
+                    error={sectorsQuery.error}
+                    onRetry={() => {
+                        void sectorsQuery.refetch();
+                    }}
+                />
+            )}
+            {yearsQuery.isError && (
+                <ErrorNotice
+                    error={yearsQuery.error}
+                    onRetry={() => {
+                        void yearsQuery.refetch();
+                    }}
+                />
+            )}
+            {submitError && (
+                <p className="mt-4 text-sm text-red-800" role="alert">
+                    {submitError}
+                </p>
+            )}
+            {layersMutation.isError && (
+                <ErrorNotice
+                    error={layersMutation.error}
+                    onRetry={() => {
+                        if (layersMutation.variables) {
+                            layersMutation.mutate(layersMutation.variables);
+                        }
+                    }}
+                />
+            )}
+
+            {sectorsQuery.isPending && (
+                <p
+                    className="mt-4 text-sm text-gray-700"
+                    role="status"
+                    aria-live="polite"
+                >
+                    Loading sectors
+                </p>
+            )}
+
+            <div className="mt-10 flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-11">
+                <section className="min-w-0 flex-1" aria-label={`Risk Map`}>
+                    {layersMutation.data && (
+                        <p className="mb-3 text-sm text-gray-800" role="status">
+                            {layersMutation.data.count} risk layer
+                            {layersMutation.data.count === 1 ? "" : "s"} found.
+                        </p>
+                    )}
+                    <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-[#e8eee5]">
+                        <RiskLeafletMap layers={displayedLayers}/>
+                        {layersMutation.isPending && (
+                            <div
+                                className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm text-gray-800"
+                                role="status"
+                            >
+                                Loading risk layers…
+                            </div>
+                        )}
+                        {!layersMutation.isPending &&
+                            layersMutation.data?.layers.length === 0 && (
+                                <div
+                                    className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] mx-auto w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow">
+                                    No risk layers match these filters.
+                                </div>
+                            )}
+                        {!layersMutation.isPending && !layersMutation.data && (
+                            <div
+                                className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] mx-auto w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow">
+                                Select filters and update to view risk layers.
+                            </div>
+                        )}
+                    </div>
+                    {layersMutation.data?.layers.some(
+                        (layer) => !layer.leaflet_bounds,
+                    ) && (
+                        <p className="mt-2 text-sm text-amber-900" role="alert">
+                            Some risk layers could not be positioned because their map bounds
+                            are missing.
+                        </p>
+                    )}
+                </section>
+                <aside className="grid min-w-0 gap-5 md:grid-cols-1 md:items-start xl:w-[22rem] xl:shrink-0">
+                    {isHistoricalYear && (
+                        <p className="rounded-xl border border-gray-500 bg-gray-50 px-4 py-3 text-sm text-gray-800">
+                            Scenario: Historical (not applicable)
+                        </p>
+                    )}
+                    <FiltersPanel
+                        sectors={sectors}
+                        selectedSector={selectedSector?.id ?? null}
+                        onSectorChange={(sector) => {
+                            setSelectedSector(sector);
+                            setSubmitError(null);
+                            layersMutation.reset();
+                            setFilters((previous) => ({...previous, year: ""}));
+                        }}
+                        filters={filterConfigs}
+                        values={filters}
+                        onFilterChange={handleFilterChange}
+                        onSubmit={handleSubmit}
+                    />
+                    {displayedLayer && (
+                        <MapLegend
+                            title={getRiskLayerLegendTitle(displayedLayer)}
+                            items={getRiskLayerLegend(displayedLayer)}
+                        />
+                    )}
+                </aside>
+            </div>
+        </main>
+    );
 }
