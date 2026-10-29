@@ -2,17 +2,16 @@ import {Feature, FeatureCollection, MultiPolygon, Polygon} from "geojson";
 import type {
     ExportParams,
     FutureClimateMapParams,
+    ClimateMapCascadeResponse,
     FutureHeatDaysParams,
     FutureScenario,
     GeographyType,
     MonthParam,
-    ProfileReference,
     TemporalResolution
 } from "@/lib/api";
 
 import type {FilterConfig, FilterOption} from "@/components/shared-components/FilterSelect";
 import type {LegendItem} from "@/components/shared-components/MapLegend";
-import {toGovernorateOptions, toVariableOptions, toYearOptions, yearRangesOf} from "@/lib/mappers/profile";
 
 // Types
 export type DataType = "historical" | "future" | "heat";
@@ -25,9 +24,11 @@ export type MapFilters = {
     dataType: DataType;
     year: string;
     month: string;
-    governorate: string;
     climateMetric: string;
+    scenarioFamily: string;
     scenario: string;
+    modelName: string;
+    ensembleMember: string;
     temporalResolution: string;
     day: string;
     hour: string;
@@ -42,9 +43,12 @@ export type MapQuery = {
     month: MonthParam;
     scenario: string;
     scenarioFamily?: string;
+    modelName?: string;
+    ensembleMember?: string;
     resolution: TemporalResolution;
     day?: number;
     hour?: number;
+    geographyCode?: string;
 }
 
 // Fields shared by the 3 map endpoints. lat/lon are missing on future data
@@ -53,6 +57,7 @@ export interface RawPoint {
     name_en: string;
     value: number;
     unit: string;
+    geography_type?: GeographyType;
     lat?: number | null;
     lon?: number | null;
 }
@@ -87,20 +92,10 @@ export const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ];
-export const MONTH_OPTIONS: FilterOption[] = MONTH_NAMES.map((label, i) => ({
-    value: String(i + 1),
+export const MONTH_OPTIONS: FilterOption[] = MONTH_NAMES.map((label, index) => ({
+    value: String(index + 1),
     label,
 }));
-const ALL_MONTHS: FilterOption = {value: "all", label: "All Months"};
-const DAY_OPTIONS: FilterOption[] = Array.from({length: 31}, (_, i) => ({
-    value: String(i + 1),
-    label: String(i + 1),
-}));
-const HOUR_OPTIONS: FilterOption[] = Array.from({length: 24}, (_, i) => ({
-    value: String(i),
-    label: `${String(i).padStart(2, "0")}:00`,
-}));
-
 const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
 
 // Layer helpers
@@ -120,109 +115,170 @@ export const scenarioOptions = (combos: FutureScenario[]): FilterOption[] =>
 export const scenarioFamily = (combos: FutureScenario[], scenario: string) =>
     combos.find((c) => c.scenario === scenario)?.scenario_family;
 
-function resolutionOptions(combos: FutureScenario[], scenario: string): FilterOption[] {
-    const found = new Set(
-        combos.filter((c) => c.scenario === scenario).map((c) => c.temporal_resolution)
-    );
-    const list = found.size > 0 ? [...found] : ["monthly"];
-    return list.map((r) => ({value: r, label: capitalize(r)}));
-}
-
 // Filter state
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-
-function defaultYear(type: DataType, ranges: ProfileReference["year_ranges"]): number {
-    if (type === "historical") return ranges?.historical.max ?? 2024;
-    const target = (type === "heat") ? 2030 : 2050;
-    return clamp(target, ranges?.future.min ?? 2025, ranges?.future.max ?? 2100);
-}
-
-export function defaultFilters(ref: ProfileReference, combos: FutureScenario[]): MapFilters {
-    const scenarios = scenarioOptions(combos);
+export function defaultFilters(): MapFilters {
     return {
         dataType: "historical",
-        year: String(defaultYear("historical", yearRangesOf(ref))),
-        month: "1",
-        governorate: "all",
-        climateMetric: ref.variables.find((v) => v.code === "tmp")?.code ?? ref.variables[0]?.code ?? "",
-        scenario: scenarios.find((s) => s.value === "SSP2-4.5")?.value ?? scenarios[0]?.value ?? "",
-        temporalResolution: "monthly",
-        day: "1",
-        hour: "0",
+        year: "",
+        month: "",
+        climateMetric: "",
+        scenarioFamily: "",
+        scenario: "",
+        modelName: "",
+        ensembleMember: "",
+        temporalResolution: "",
+        day: "",
+        hour: "",
     };
 }
 
 export function applyFilterChange(
     prev: MapFilters,
     id: string,
-    value: string,
-    ref: ProfileReference | undefined
+    value: string
 ): MapFilters {
     const next = {...prev, [id]: value} as MapFilters;
 
-    if (id === "dataType" && ref) {
-        const type = value as DataType;
-        next.year = String(defaultYear(type, yearRangesOf(ref)));
-        next.month = type === "heat" ? "all" : prev.month === "all" ? "1" : prev.month;
-        if (type === "heat") {
-            // Heat days need a max-temperature variable.
-            next.climateMetric = ref.variables.find((v) => v.code === "tmx")?.code ?? prev.climateMetric;
-        }
+    const reset = (fields: (keyof MapFilters)[]) => fields.forEach((field) => { next[field] = "" as never; });
+    const downstream: Record<string, (keyof MapFilters)[]> = {
+        climateMetric: ["scenarioFamily", "scenario", "modelName", "ensembleMember", "temporalResolution", "year", "month", "day", "hour"],
+        scenarioFamily: ["scenario", "modelName", "ensembleMember", "temporalResolution", "year", "month", "day", "hour"],
+        scenario: ["modelName", "ensembleMember", "temporalResolution", "year", "month", "day", "hour"],
+        modelName: ["ensembleMember", "temporalResolution", "year", "month", "day", "hour"],
+        ensembleMember: ["temporalResolution", "year", "month", "day", "hour"],
+        temporalResolution: ["year", "month", "day", "hour"],
+        year: ["month", "day", "hour"],
+        month: ["day", "hour"],
+        day: ["hour"],
+    };
+
+    if (id === "dataType") {
+        reset(["climateMetric", "scenarioFamily", "scenario", "modelName", "ensembleMember", "temporalResolution", "year", "month", "day", "hour"]);
+    } else if (downstream[id]) {
+        reset(downstream[id]);
     }
     return next;
 }
 
 export function buildFilterConfigs(
     f: MapFilters,
-    ref: ProfileReference | undefined,
-    combos: FutureScenario[]
+    cascade?: ClimateMapCascadeResponse
 ): FilterConfig[] {
-    const isFuture = f.dataType !== "historical";
+    const values = cascade?.options;
+    const strings = (items?: string[]) => (items ?? []).map((item) => ({
+        value: item,
+        label: capitalize(item.replaceAll("_", " ")),
+    }));
+    const numbers = (items?: number[], months = false) => (items ?? []).map((item) => ({
+        value: String(item),
+        label: months ? MONTH_NAMES[item - 1] ?? String(item) : String(item),
+    }));
+    const variableOptions = (values?.variables ?? []).map((variable) => ({
+        value: variable.code,
+        label: variable.name_en,
+    }));
     const isHeat = f.dataType === "heat";
-    const ranges = yearRangesOf(ref);
-    const range = isFuture ? ranges.future : ranges.historical;
-    const needsDay = f.dataType === "future" && f.temporalResolution !== "monthly";
-    const needsHour = f.dataType === "future" && f.temporalResolution === "hourly";
+    const scenarioFamilies = strings(values?.scenario_families);
+    const modelValues = values?.models ?? [];
+    const memberValues = values?.ensemble_members ?? [];
+    const modelOptions = modelValues.length > 1
+        ? [{value: "all", label: "All models (mean)"}, ...strings(modelValues)]
+        : strings(modelValues);
+    const memberOptions = memberValues.length > 1
+        ? [{value: "all", label: "All members (mean)"}, ...strings(memberValues)]
+        : strings(memberValues);
+    const resolutions = values?.temporal_resolutions ?? [];
 
-    return [
-        {id: "dataType", label: "Data Type", options: DATA_TYPE_OPTIONS},
-        {id: "year", label: "Year", options: toYearOptions(range)},
-        {id: "month", label: "Month", options: isHeat ? [ALL_MONTHS, ...MONTH_OPTIONS] : MONTH_OPTIONS},
-        {
-            id: "governorate",
-            label: "Governorate",
-            options: [
-                {value: "all", label: "All governorates"},
-                ...(ref ? toGovernorateOptions(ref) : []),
-            ],
-        },
-        {id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref) : []},
-        {id: "scenario", label: "Scenario", options: scenarioOptions(combos), disabled: !isFuture},
-        {
-            id: "temporalResolution",
-            label: "Temporal Resolution",
-            options: resolutionOptions(combos, f.scenario),
-            disabled: !isFuture || isHeat,
-        },
-        {id: "day", label: "Day", options: DAY_OPTIONS, disabled: !needsDay},
-        {id: "hour", label: "Hour", options: HOUR_OPTIONS, disabled: !needsHour},
-    ];
+    const filters: FilterConfig[] = [{id: "dataType", label: "Data Type", options: DATA_TYPE_OPTIONS}];
+    if (!isHeat && variableOptions.length > 1) {
+        filters.push({id: "climateMetric", label: "Climate Metric", options: variableOptions, disabled: !variableOptions.length});
+    }
+    if (f.dataType === "historical") {
+        if ((values?.years.length ?? 0) > 1) filters.push({id: "year", label: "Year", options: numbers(values?.years)});
+        if ((values?.months.length ?? 0) > 1) filters.push({id: "month", label: "Month", options: numbers(values?.months, true)});
+        return filters;
+    }
+    if (scenarioFamilies.length > 1) {
+        filters.push({id: "scenarioFamily", label: "Scenario Family", options: scenarioFamilies});
+    }
+    if ((values?.scenarios.length ?? 0) > 1) filters.push({id: "scenario", label: "Scenario", options: strings(values?.scenarios)});
+    if (modelOptions.length > 1) filters.push({id: "modelName", label: "Climate Model", options: modelOptions});
+    if (memberOptions.length > 1) filters.push({id: "ensembleMember", label: "Ensemble Member", options: memberOptions});
+    if (!isHeat && resolutions.length > 1) {
+        filters.push({id: "temporalResolution", label: "Temporal Resolution", options: strings(resolutions)});
+    }
+    if ((values?.years.length ?? 0) > 1) filters.push({id: "year", label: "Year", options: numbers(values?.years)});
+    if ((values?.months.length ?? 0) > 1) filters.push({id: "month", label: "Month", options: numbers(values?.months, true)});
+    if (!isHeat && ["daily", "hourly"].includes(f.temporalResolution) && (values?.days.length ?? 0) > 1) {
+        filters.push({id: "day", label: "Day", options: numbers(values?.days)});
+    }
+    if (!isHeat && f.temporalResolution === "hourly" && (values?.hours.length ?? 0) > 1) {
+        filters.push({id: "hour", label: "Hour", options: numbers(values?.hours)});
+    }
+    return filters;
 }
 
 // Form to Request
-export function toMapQuery(f: MapFilters, combos: FutureScenario[]): MapQuery {
+export function toMapQuery(f: MapFilters, cascade?: ClimateMapCascadeResponse): MapQuery {
+    const selected = cascade?.selected;
     return {
         dataType: f.dataType,
-        geography: "governorate", // overridden per data layer by the page
-        variable: f.climateMetric,
-        year: Number(f.year),
-        month: f.month === "all" ? "all" : Number(f.month),
-        scenario: f.scenario,
-        scenarioFamily: scenarioFamily(combos, f.scenario),
-        resolution: (f.temporalResolution || "monthly") as TemporalResolution,
+        geography: "governorate",
+        variable: f.climateMetric || selected?.variable || "",
+        year: Number(f.year || selected?.year || 0),
+        month: Number(f.month || selected?.month || 0),
+        scenario: f.scenario || selected?.scenario || "",
+        scenarioFamily: f.scenarioFamily || selected?.scenario_family,
+        modelName: f.modelName && f.modelName !== "all" ? f.modelName : undefined,
+        ensembleMember: f.ensembleMember && f.ensembleMember !== "all" ? f.ensembleMember : undefined,
+        resolution: (f.temporalResolution || selected?.temporal_resolution || "daily") as TemporalResolution,
+        day: f.day ? Number(f.day) : selected?.day,
+        hour: f.hour ? Number(f.hour) : selected?.hour,
+    };
+}
+
+export function toCascadeParams(f: MapFilters) {
+    return {
+        data_type: f.dataType,
+        variable: f.climateMetric || undefined,
+        scenario: f.scenario || undefined,
+        scenario_family: f.scenarioFamily || undefined,
+        model_name: f.modelName && f.modelName !== "all" ? f.modelName : undefined,
+        ensemble_member: f.ensembleMember && f.ensembleMember !== "all" ? f.ensembleMember : undefined,
+        temporal_resolution: f.dataType === "future" && f.temporalResolution ? f.temporalResolution as TemporalResolution : undefined,
+        year: f.year ? Number(f.year) : undefined,
+        month: f.month ? Number(f.month) : undefined,
         day: f.day ? Number(f.day) : undefined,
         hour: f.hour ? Number(f.hour) : undefined,
     };
+}
+
+export function hasCompleteCascadeSelection(f: MapFilters, cascade?: ClimateMapCascadeResponse): boolean {
+    if (!cascade) return false;
+    const selected = cascade.selected;
+    const oneOf = (value: string, actual: string | number | undefined, options: (string | number)[]) => {
+        if (value) return String(actual ?? "") === value;
+        return options.length === 1 && String(actual ?? "") === String(options[0]);
+    };
+    if (!oneOf(f.climateMetric, selected.variable, cascade.options.variables.map((item) => item.code))) return false;
+    if (!oneOf(f.year, selected.year, cascade.options.years)) return false;
+    if (!oneOf(f.month, selected.month, cascade.options.months)) return false;
+    if (f.dataType === "historical") return true;
+
+    if (cascade.options.scenario_families.length > 1 && !f.scenarioFamily) return false;
+    if (f.scenarioFamily && selected.scenario_family !== f.scenarioFamily) return false;
+    if (!oneOf(f.scenario, selected.scenario, cascade.options.scenarios)) return false;
+    if (f.modelName && f.modelName !== "all" && selected.model_name !== f.modelName) return false;
+    if (f.ensembleMember && f.ensembleMember !== "all" && selected.ensemble_member !== f.ensembleMember) return false;
+
+    if (f.dataType === "heat") return true;
+    if (!oneOf(f.temporalResolution, selected.temporal_resolution, cascade.options.temporal_resolutions)) return false;
+    const resolution = f.temporalResolution || selected.temporal_resolution || "";
+    if (["daily", "hourly"].includes(resolution)) {
+        if (!oneOf(f.day, selected.day, cascade.options.days)) return false;
+    }
+    if (resolution === "hourly" && !oneOf(f.hour, selected.hour, cascade.options.hours)) return false;
+    return true;
 }
 
 export const toHistoricalMapParams = (q: MapQuery) => ({
@@ -233,10 +289,11 @@ export const toHistoricalMapParams = (q: MapQuery) => ({
 
 export function toFutureMapParams(q: MapQuery): FutureClimateMapParams {
     return {
-        geography_type: q.geography,
         variable: q.variable,
         scenario_family: q.scenarioFamily,
         scenario: q.scenario,
+        model_name: q.modelName,
+        ensemble_member: q.ensembleMember,
         temporal_resolution: q.resolution,
         year: q.year,
         month: typeof q.month === "number" ? q.month : 1,
@@ -248,12 +305,13 @@ export function toFutureMapParams(q: MapQuery): FutureClimateMapParams {
 
 export function toHeatParams(q: MapQuery): FutureHeatDaysParams {
     return {
-        geography_type: q.geography,
         variable: q.variable,
         scenario_family: q.scenarioFamily,
         scenario: q.scenario,
+        model_name: q.modelName,
+        ensemble_member: q.ensembleMember,
         year: q.year,
-        month: q.month,
+        month: typeof q.month === "number" ? q.month : Number(q.month),
     };
 }
 
@@ -303,17 +361,19 @@ export function toCoordsMap(
 /** Future / heat-day rows carry no coordinates, so they're joined by `code`. */
 export function toMapPoints(
     raw: RawPoint[] | undefined,
-    coords: Map<string, [number, number]>,
+    coords: Map<string, [number, number]> | CoordsLookup,
     geography: GeographyType
 ): MapPoint[] {
     if (!raw) return [];
     return raw.flatMap((p) => {
+        const pointGeography = p.geography_type ?? geography;
+        const pointCoords = coords instanceof Map ? coords : coords[pointGeography];
         const lat = toNumber(p.lat);
         const lon = toNumber(p.lon);
         const pos: [number, number] | undefined =
-            lat != null && lon != null ? [lat, lon] : coords.get(p.code);
+            lat != null && lon != null ? [lat, lon] : pointCoords.get(p.code);
         return pos
-            ? [{geography, code: p.code, name: p.name_en, lat: pos[0], lon: pos[1], value: p.value, unit: p.unit}]
+            ? [{geography: pointGeography, code: p.code, name: p.name_en, lat: pos[0], lon: pos[1], value: p.value, unit: p.unit}]
             : [];
     });
 }

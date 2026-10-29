@@ -77,6 +77,55 @@ export interface FutureScenario {
     count: number;
 }
 
+export interface ClimateCascadeVariable {
+    id: number;
+    code: string;
+    name_ar: string;
+    name_en: string;
+    name_fr: string;
+    unit: string;
+}
+
+export interface ClimateMapCascadeSelection {
+    variable?: string;
+    scenario_family?: string;
+    scenario?: string;
+    model_name?: string;
+    ensemble_member?: string;
+    temporal_resolution?: TemporalResolution;
+    year?: number;
+    month?: number;
+    day?: number;
+    hour?: number;
+}
+
+export interface ClimateMapCascadeParams extends Partial<ClimateMapCascadeSelection> {
+    data_type?: "historical" | "future" | "heat";
+}
+
+export interface ClimateMapCascadeOptions {
+    variables: ClimateCascadeVariable[];
+    scenario_families: string[];
+    scenarios: string[];
+    models: string[];
+    ensemble_members: string[];
+    temporal_resolutions: TemporalResolution[];
+    years: number[];
+    months: number[];
+    days: number[];
+    hours: number[];
+}
+
+export interface ClimateMapCascadeResponse {
+    selected: ClimateMapCascadeSelection;
+    options: ClimateMapCascadeOptions;
+}
+
+export type FutureClimateCascadeSelection = ClimateMapCascadeSelection;
+export type FutureClimateCascadeParams = ClimateMapCascadeParams;
+export type FutureClimateCascadeOptions = ClimateMapCascadeOptions;
+export type FutureClimateCascadeResponse = ClimateMapCascadeResponse;
+
 export interface FutureObservationParams {
     geography_type?: GeographyType;
     geography_code?: string;
