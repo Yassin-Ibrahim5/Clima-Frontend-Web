@@ -103,9 +103,6 @@ export interface RiskUploadInput {
   subsector: string;
   subsector_name_ar: string;
   subsector_name_en: string;
-  hazard: string;
-  hazard_name_ar: string;
-  hazard_name_en: string;
   year: number;
   scenario: string;
   temporal_resolution: string;

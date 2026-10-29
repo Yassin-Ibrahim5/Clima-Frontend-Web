@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
@@ -17,11 +18,7 @@ interface SectorFilterProps {
 }
 
 function toSectorOption(
-  child: {
-    id: number;
-    code: string;
-    name_en: string;
-  },
+  child: { id: number; code: string; name_en: string },
   parent: SectorOption,
 ): SectorOption {
   return {
@@ -32,92 +29,19 @@ function toSectorOption(
   };
 }
 
-function SubsectorPanel({
-  parent,
-  path,
-  depth,
-  onSelect,
-  onDeselect,
-}: {
-  parent: SectorOption;
-  path: SectorOption[];
-  depth: number;
-  onSelect: (sector: SectorOption, depth: number) => void;
-  onDeselect: (depth: number) => void;
-}) {
-  const childrenQuery = useQuery({
-    queryKey: ["risk-map", "sector-children", parent.apiId],
+// Same query key as your original, so cached children are reused.
+function useSectorChildren(parent: SectorOption | undefined) {
+  return useQuery({
+    queryKey: ["risk-map", "sector-children", parent?.apiId],
     queryFn: ({ signal }) => {
-      if (parent.apiId === undefined) {
+      if (parent?.apiId === undefined) {
         throw new Error("This sector does not have an API id.");
       }
       return getSectorChildren(parent.apiId, signal);
     },
-    enabled: parent.apiId !== undefined,
+    enabled: parent?.apiId !== undefined,
     staleTime: Infinity,
   });
-  const children =
-    childrenQuery.data?.children.map((child) => toSectorOption(child, parent)) ??
-    [];
-  const selectedChild = path[0];
-
-  if (childrenQuery.isPending) {
-    return (
-      <p className="mt-3 rounded-xl border border-gray-400 bg-emerald-100 px-3 py-3 text-sm text-gray-700">
-        Loading subsectors...
-      </p>
-    );
-  }
-
-  if (childrenQuery.isError) {
-    return (
-      <div
-        className="mt-3 rounded-xl border border-gray-400 bg-emerald-100 px-3 py-3 text-sm text-red-800"
-        role="alert"
-      >
-        <p>{childrenQuery.error.message}</p>
-        <button
-          type="button"
-          onClick={() => void childrenQuery.refetch()}
-          className="mt-1 underline"
-        >
-          Retry loading subsectors
-        </button>
-      </div>
-    );
-  }
-
-  if (children.length === 0) return null;
-
-  return (
-    <div className="mt-3 rounded-2xl border border-gray-400 bg-emerald-100 p-3">
-      <ul className="grid grid-cols-2 gap-3">
-        {children.map((child) => (
-          <li key={child.id} className="min-w-0">
-            <Toggle
-              pressed={selectedChild?.id === child.id}
-              onPressedChange={(pressed) => {
-                if (pressed) onSelect(child, depth);
-                else onDeselect(depth);
-              }}
-              className={chipClass}
-            >
-              {child.label}
-            </Toggle>
-          </li>
-        ))}
-      </ul>
-      {selectedChild && selectedChild.apiId !== undefined && (
-        <SubsectorPanel
-          parent={selectedChild}
-          path={path.slice(1)}
-          depth={depth + 1}
-          onSelect={onSelect}
-          onDeselect={onDeselect}
-        />
-      )}
-    </div>
-  );
 }
 
 export function SectorFilter({
@@ -126,30 +50,49 @@ export function SectorFilter({
   onChange,
 }: SectorFilterProps) {
   const labelId = useId();
-  const [selectedPath, setSelectedPath] = useState<SectorOption[]>([]);
+  const [path, setPath] = useState<SectorOption[]>([]);
 
-  const handleSelect = (sector: SectorOption, depth: number) => {
-    const nextPath = [...selectedPath.slice(0, depth + 1), sector];
-    setSelectedPath(nextPath);
-    onChange(sector);
+  const current = path[path.length - 1];
+  const currentChildren = useSectorChildren(current);
+
+  // Leaf (e.g. Wheat): no children, so keep showing its siblings.
+  const isLeaf =
+    currentChildren.isSuccess && currentChildren.data.children.length === 0;
+
+  // Which node's children are on screen right now (undefined = root sectors)
+  const levelDepth = isLeaf ? path.length - 1 : path.length;
+  const levelParent = levelDepth > 0 ? path[levelDepth - 1] : undefined;
+  const levelQuery = useSectorChildren(levelParent);
+
+  const items: SectorOption[] =
+    levelParent === undefined
+      ? sectors
+      : (levelQuery.data?.children.map((c) => toSectorOption(c, levelParent)) ??
+        []);
+
+  const activeId = current?.id ?? selected;
+
+  const goTo = (depth: number) => {
+    const next = path.slice(0, depth);
+    setPath(next);
+    onChange(next[next.length - 1] ?? null);
   };
 
-  const handleDeselect = (depth: number) => {
-    const parent = selectedPath[depth];
-    if (!parent) return;
-    setSelectedPath((path) => path.slice(0, depth + 1));
-    onChange(parent);
+  const handlePick = (node: SectorOption) => {
+    // Clicking the highlighted chip again deselects it
+    if (path.length > 0 && node.id === activeId) {
+      goTo(path.length - 1);
+      return;
+    }
+    setPath([...path.slice(0, levelDepth), node]);
+    onChange(node);
   };
 
-  const activeRoot =
-    selectedPath[0] ?? sectors.find((sector) => sector.id === selected);
+  const showLoading = levelParent !== undefined && levelQuery.isPending;
+  const showError = levelParent !== undefined && levelQuery.isError;
 
   return (
-    <div
-      className="flex flex-col gap-2"
-      role="group"
-      aria-labelledby={labelId}
-    >
+    <div className="flex flex-col gap-2" role="group" aria-labelledby={labelId}>
       <div className="flex items-end justify-between">
         <span id={labelId} className="text-sm leading-5 text-black">
           Sectors
@@ -157,49 +100,61 @@ export function SectorFilter({
         <Button
           type="button"
           variant="ghost"
-          onClick={() => {
-            setSelectedPath([]);
-            onChange(null);
-          }}
+          onClick={() => goTo(0)}
           className="h-auto p-0 text-xs font-normal leading-5 text-black hover:bg-transparent hover:underline"
         >
           Clear all
         </Button>
       </div>
 
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-4 px-2 py-2">
-        {sectors.map((sector) => (
-          <li key={sector.id} className="min-w-0">
-            <Toggle
-              pressed={
-                selectedPath[0]?.id === sector.id ||
-                (!selectedPath.length && selected === sector.id)
-              }
-              onPressedChange={(pressed) => {
-                if (pressed) {
-                  setSelectedPath([sector]);
-                  onChange(sector);
-                } else if (selectedPath[0]?.id === sector.id) {
-                  setSelectedPath([]);
-                  onChange(null);
-                }
-              }}
-              className={chipClass}
-            >
-              {sector.label}
-            </Toggle>
-          </li>
-        ))}
-      </ul>
+      {/* Back row: only when we're inside a sector */}
+      {levelParent && (
+        <button
+          type="button"
+          onClick={() => goTo(levelDepth - 1)}
+          className="flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline"
+        >
+          <ChevronLeft className="size-4" />
+          {levelParent.label}
+        </button>
+      )}
 
-      {activeRoot?.apiId !== undefined && (
-        <SubsectorPanel
-          parent={activeRoot}
-          path={selectedPath.slice(1)}
-          depth={0}
-          onSelect={handleSelect}
-          onDeselect={handleDeselect}
-        />
+      {showLoading && (
+        <p className="rounded-xl border border-gray-400 bg-emerald-100 px-3 py-3 text-sm text-gray-700">
+          Loading subsectors...
+        </p>
+      )}
+
+      {showError && (
+        <div
+          className="rounded-xl border border-gray-400 bg-emerald-100 px-3 py-3 text-sm text-red-800"
+          role="alert"
+        >
+          <p>{levelQuery.error.message}</p>
+          <button
+            type="button"
+            onClick={() => void levelQuery.refetch()}
+            className="mt-1 underline"
+          >
+            Retry loading subsectors
+          </button>
+        </div>
+      )}
+
+      {!showLoading && !showError && (
+        <ul className="grid max-h-64 grid-cols-2 gap-x-3 gap-y-3 overflow-y-auto px-2 py-2">
+          {items.map((node) => (
+            <li key={node.id} className="min-w-0">
+              <Toggle
+                pressed={node.id === activeId}
+                onPressedChange={() => handlePick(node)}
+                className={chipClass}
+              >
+                {node.label}
+              </Toggle>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

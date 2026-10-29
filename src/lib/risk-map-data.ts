@@ -24,10 +24,9 @@ export const SECTORS: SectorOption[] = [
 
 export const SCENARIO_OPTIONS = [
   { label: "no scenario", value: "" },
-  { label: "ssp1", value: "ssp1" },
-  { label: "ssp2", value: "ssp2" },
-  { label: "ssp5", value: "ssp5" },
-  { label: "other", value: "other" },
+  { label: "SSP1-2.6 (best)", value: "SSP1-2.6" },
+  { label: "SSP2-4.5", value: "SSP2-4.5" },
+  { label: "SSP5-8.5 (worst)", value: "SSP5-8.5" },
 ];
 
 export const FILTERS: FilterConfig[] = [

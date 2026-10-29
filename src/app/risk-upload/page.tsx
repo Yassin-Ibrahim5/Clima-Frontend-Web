@@ -34,9 +34,6 @@ export default function RiskUploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [year, setYear] = useState("");
   const [scenario, setScenario] = useState("");
-  const [hazard, setHazard] = useState("");
-  const [hazardNameEn, setHazardNameEn] = useState("");
-  const [hazardNameAr, setHazardNameAr] = useState("");
   const [temporalResolution, setTemporalResolution] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -144,11 +141,8 @@ export default function RiskUploadPage() {
       return;
     }
 
-    if (
-      (!isHistoricalYear && !scenario.trim()) ||
-      ![hazard, hazardNameEn, hazardNameAr].every((value) => value.trim())
-    ) {
-      setErrorMessage("Choose a scenario and complete all hazard fields.");
+    if (!isHistoricalYear && !scenario.trim()) {
+      setErrorMessage("Choose a scenario.");
       return;
     }
 
@@ -169,9 +163,6 @@ export default function RiskUploadPage() {
         subsector: lastSelected.code,
         subsector_name_ar: lastSelected.name_ar,
         subsector_name_en: lastSelected.name_en,
-        hazard: hazard.trim(),
-        hazard_name_ar: hazardNameAr.trim(),
-        hazard_name_en: hazardNameEn.trim(),
         year: Number(year),
         scenario: isHistoricalYear ? "historical" : scenario.trim(),
         temporal_resolution: temporalResolution,
@@ -406,45 +397,6 @@ export default function RiskUploadPage() {
                 value={temporalResolution}
                 disabled={isUploading}
                 onValueChange={(_, value) => setTemporalResolution(value)}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="hazard-code" className="text-sm text-gray-950">
-                Hazard code
-              </Label>
-              <Input
-                id="hazard-code"
-                required
-                value={hazard}
-                disabled={isUploading}
-                onChange={(event) => setHazard(event.currentTarget.value)}
-                className={fieldClassName}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="hazard-name-en" className="text-sm text-gray-950">
-                Hazard name (English)
-              </Label>
-              <Input
-                id="hazard-name-en"
-                required
-                value={hazardNameEn}
-                disabled={isUploading}
-                onChange={(event) => setHazardNameEn(event.currentTarget.value)}
-                className={fieldClassName}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="hazard-name-ar" className="text-sm text-gray-950">
-                Hazard name (Arabic)
-              </Label>
-              <Input
-                id="hazard-name-ar"
-                required
-                value={hazardNameAr}
-                disabled={isUploading}
-                onChange={(event) => setHazardNameAr(event.currentTarget.value)}
-                className={fieldClassName}
               />
             </div>
           </div>
