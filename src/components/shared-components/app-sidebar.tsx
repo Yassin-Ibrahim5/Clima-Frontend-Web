@@ -16,6 +16,8 @@ import Link from "next/link";
 import Image from "next/image";
 import {ACCOUNT_NAV, MAIN_NAV} from "@/lib/climate-data";
 import {usePathname} from "next/navigation";
+import { ShieldCheck } from "lucide-react";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 // override shadcn's default menu-button to match our design
 const navButtonClass = cn(
@@ -47,6 +49,9 @@ function NavTab({item, active = false}: NavTabProps) {
 
 export function AppSidebar() {
     const pathname = usePathname();
+    const { data: user } = useCurrentUser();
+    if (pathname === "/login") return null;
+
     return (
         <Sidebar
             collapsible="none"
@@ -72,7 +77,7 @@ export function AppSidebar() {
             <SidebarContent
                 className="min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-0 lg:flex-none lg:flex-col lg:overflow-visible">
                 <SidebarMenu className="flex-row gap-1 lg:flex-col">
-                    {MAIN_NAV.map((item) => (
+                    {MAIN_NAV.filter((item) => item.href !== "/upload" || user?.can_upload).map((item) => (
                         <NavTab
                             key={item.label}
                             item={item}
@@ -89,7 +94,13 @@ export function AppSidebar() {
             <SidebarSeparator className="mx-0 bg-white data-[orientation=horizontal]:w-11 lg:block"/>
             <SidebarFooter className="flex-row gap-1 border-1 border-white/30 p-0 pl-2 lg:flex-col lg:border-0 lg:p-0">
                 <SidebarMenu className="flex-row gap-1 lg:flex-col">
-                    {ACCOUNT_NAV.map((item) => (
+                    {user?.can_manage_users && (
+                        <NavTab
+                            item={{label: "Users", href: "/admin-users", icon: ShieldCheck}}
+                            active={pathname === "/admin-users"}
+                        />
+                    )}
+                    {ACCOUNT_NAV.filter((item) => item.href !== "/logout" || !!user).map((item) => (
                         <NavTab key={item.label} item={item} active={pathname === item.href}/>
                     ))}
                 </SidebarMenu>

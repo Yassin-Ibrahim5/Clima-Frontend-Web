@@ -11,6 +11,7 @@ import type {
   ImportNetcdfVariableResult,
 } from "@/lib/api/types";
 import { Check, Upload, Loader2, AlertTriangle, Info, FileWarning, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { RoleGate } from "@/components/shared-components/role-gate";
 
 /* ── label maps ────────────────────────────────────────────────────── */
 const TARGETS: Record<string, string> = {
@@ -116,7 +117,7 @@ function Stepper({ current }: { current: number }) {
 }
 
 /* ── main page ─────────────────────────────────────────────────────── */
-export default function NetcdfUploadPage() {
+function NetcdfUploadContent() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // state
@@ -890,4 +891,8 @@ function Note({ variant, children }: { variant: keyof typeof NOTE_STYLES; childr
       <span>{children}</span>
     </div>
   );
+}
+
+export default function NetcdfUploadPage() {
+  return <RoleGate allow="upload"><NetcdfUploadContent /></RoleGate>;
 }

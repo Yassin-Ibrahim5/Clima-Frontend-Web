@@ -65,5 +65,9 @@ export const get = <T>(url: string, params?: object, signal?: AbortSignal) =>
 export const post = <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
     api.post<T>(url, data, config).then((r) => r.data);
 
+/** PATCH and return the response body. */
+export const patch = <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    api.patch<T>(url, data, config).then((r) => r.data);
+
 /** DELETE and return the response body. */
 export const remove = <T>(url: string) => api.delete<T>(url).then((r) => r.data);

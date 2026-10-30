@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Cloud, Map } from "lucide-react";
 import { PageHeader } from "@/components/shared-components/PageHeader";
+import { RoleGate } from "@/components/shared-components/role-gate";
 
 const uploadOptions = [
   {
@@ -21,7 +22,7 @@ const uploadOptions = [
   },
 ];
 
-export default function UploadPage() {
+function UploadContent() {
   return (
     <main className="mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">
       <PageHeader
@@ -61,4 +62,8 @@ export default function UploadPage() {
       </section>
     </main>
   );
+}
+
+export default function UploadPage() {
+  return <RoleGate allow="upload"><UploadContent /></RoleGate>;
 }
