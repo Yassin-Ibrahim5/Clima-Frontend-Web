@@ -5,7 +5,7 @@ import type { YearRanges } from "@/lib/mappers/profile";
 import { useProfileReference } from "./use-climate-profile";
 
 /**
- * The years the backend has data for. Both `/governorate-profile/reference/` and
+ * The years the backend has data for. Both `/profiles/governorate-v2/reference/` and
  * `/export/reference/` are documented to return `year_ranges`; the profile one is
  * tried first, and the export one is only requested if the profile one lacks it.
  * Nothing is hard-coded: if neither provides it, `ranges` stays undefined.
