@@ -16,6 +16,8 @@ import Link from "next/link";
 import Image from "next/image";
 import {ACCOUNT_NAV, MAIN_NAV} from "@/lib/climate-data";
 import {usePathname} from "next/navigation";
+import { History as HistoryIcon, ShieldCheck } from "lucide-react";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 // override shadcn's default menu-button to match our design
 const navButtonClass = cn(
@@ -47,6 +49,9 @@ function NavTab({item, active = false}: NavTabProps) {
 
 export function AppSidebar() {
     const pathname = usePathname();
+    const { data: user } = useCurrentUser();
+    if (pathname === "/login") return null;
+
     return (
         <Sidebar
             collapsible="none"
@@ -55,7 +60,7 @@ export function AppSidebar() {
                 "fixed inset-x-0 my-6 mx-3 bottom-0 z-30 h-auto w-auto flex-row items-center justify-between gap-2 bg-[#13583B] px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white shadow-[0_-4px_16px_rgba(0,0,0,0.15)]",
                 "lg:inset-y-4 lg:left-4 lg:right-auto lg:w-auto lg:flex-col lg:rounded-[15px] lg:py-6 lg:shadow-none"
             )}>
-            <SidebarHeader className="hidden p-0 lg:flex lg:items-center">
+            <SidebarHeader className="hidden shrink-0 p-0 lg:flex lg:items-center">
                 <Link href={"/"}>
                     <Image
                         src="/images/Clima 1.png"
@@ -67,12 +72,12 @@ export function AppSidebar() {
                     />
                 </Link>
             </SidebarHeader>
-            <SidebarSeparator className="mx-0 bg-white data-[orientation=horizontal]:w-11 lg:block"/>
+            <SidebarSeparator className="mx-0 hidden shrink-0 bg-white data-[orientation=horizontal]:w-11 lg:block"/>
 
             <SidebarContent
-                className="min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-0 lg:flex-none lg:flex-col lg:overflow-visible">
+                className="min-h-0 min-w-0 flex-1 flex-row gap-1 overflow-x-auto p-0 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto">
                 <SidebarMenu className="flex-row gap-1 lg:flex-col">
-                    {MAIN_NAV.map((item) => (
+                    {MAIN_NAV.filter((item) => item.href !== "/upload" || user?.can_upload).map((item) => (
                         <NavTab
                             key={item.label}
                             item={item}
@@ -86,10 +91,22 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarContent>
 
-            <SidebarSeparator className="mx-0 bg-white data-[orientation=horizontal]:w-11 lg:block"/>
-            <SidebarFooter className="flex-row gap-1 border-1 border-white/30 p-0 pl-2 lg:flex-col lg:border-0 lg:p-0">
+            <SidebarSeparator className="mx-0 hidden shrink-0 bg-white data-[orientation=horizontal]:w-11 lg:block"/>
+            <SidebarFooter className="shrink-0 flex-row gap-1 border-1 border-white/30 p-0 pl-2 lg:flex-col lg:border-0 lg:p-0">
                 <SidebarMenu className="flex-row gap-1 lg:flex-col">
-                    {ACCOUNT_NAV.map((item) => (
+                    {(user?.role === "admin" || user?.role === "super_admin") && (
+                        <NavTab
+                            item={{label: "History", href: "/upload-history", icon: HistoryIcon}}
+                            active={pathname === "/upload-history"}
+                        />
+                    )}
+                    {user?.can_manage_users && (
+                        <NavTab
+                            item={{label: "Users", href: "/admin-users", icon: ShieldCheck}}
+                            active={pathname === "/admin-users"}
+                        />
+                    )}
+                    {ACCOUNT_NAV.filter((item) => item.href !== "/logout" || !!user).map((item) => (
                         <NavTab key={item.label} item={item} active={pathname === item.href}/>
                     ))}
                 </SidebarMenu>

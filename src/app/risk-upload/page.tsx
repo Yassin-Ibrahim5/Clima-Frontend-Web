@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/risk-rasters";
 import type { sector } from "@/lib/api/types/risk-rasters";
 import { HISTORICAL_CUTOFF_YEAR, SCENARIO_OPTIONS } from "@/lib/risk-map-data";
+import { RoleGate } from "@/components/shared-components/role-gate";
 
 const TEMPORAL_RESOLUTIONS: FilterOption[] = [
   { value: "yearly", label: "Annual" },
@@ -29,7 +30,7 @@ const TEMPORAL_RESOLUTIONS: FilterOption[] = [
 const fieldClassName =
   "h-10 rounded-2xl border-gray-500 bg-gray-50 text-sm text-gray-950 shadow-none focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600";
 
-export default function RiskUploadPage() {
+function RiskUploadContent() {
   const [selectedPath, setSelectedPath] = useState<sector[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [year, setYear] = useState("");
@@ -428,4 +429,8 @@ export default function RiskUploadPage() {
       </form>
     </main>
   );
+}
+
+export default function RiskUploadPage() {
+  return <RoleGate allow="upload"><RiskUploadContent /></RoleGate>;
 }

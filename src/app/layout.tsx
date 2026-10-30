@@ -24,14 +24,14 @@ export default function RootLayout({children}: { children: React.ReactNode }) {
             className={`${outfit.className} min-h-screen max-w-screen bg-[linear-gradient(314deg,#99D3BB_0%,white_100%)] antialiased`}
         >
         <body className="min-h-full w-full flex flex-col">
-        <SidebarProvider className="bg-transparent! lg:pl-26 [--sidebar-width:0px]">
-            <AppSidebar/>
-            <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
-                <QueryProvider>
+        <QueryProvider>
+            <SidebarProvider className="bg-transparent! lg:pl-26 [--sidebar-width:0px]">
+                <AppSidebar/>
+                <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
                     {children}
-                </QueryProvider>
-            </main>
-        </SidebarProvider>
+                </main>
+            </SidebarProvider>
+        </QueryProvider>
         </body>
         </html>
     );
