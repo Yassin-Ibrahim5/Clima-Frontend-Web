@@ -67,10 +67,16 @@ export function ComparisonOverviewCard({
                         <TableRow className="border-b border-gray-200 hover:bg-transparent">
                             <TableHead className={`${headClass} min-w-44`}>Side</TableHead>
                             <TableHead className={headClass}>Source</TableHead>
-                            <TableHead className={headClass}>Governorate</TableHead>
+                            <TableHead className={headClass}>Geography Type</TableHead>
+                            <TableHead className={headClass}>Location</TableHead>
                             <TableHead className={headClass}>Period</TableHead>
                             <TableHead className={headClass}>Month</TableHead>
-                            <TableHead className={`${headClass} font-bold text-gray-900`}>Average</TableHead>
+                            <TableHead className={headClass}>Scenario / Model / Member</TableHead>
+                            <TableHead className={headClass}>Resolution / Measure</TableHead>
+                            <TableHead className={headClass}>Data Details</TableHead>
+                            <TableHead className={`${headClass} font-bold text-gray-900`}>
+                                {rows[0]?.aggregation === "Mean annual total" ? "Mean annual total" : "Average value"}
+                            </TableHead>
                             <TableHead className={headClass}>Records</TableHead>
                             <TableHead className={headClass}>Min</TableHead>
                             <TableHead className={headClass}>Max</TableHead>
@@ -118,9 +124,15 @@ export function ComparisonOverviewCard({
                                         {r.source}
                                     </Badge>
                                 </TableCell>
+                                <TableCell className={cellClass}>{r.geographyType.replaceAll("_", " ")}</TableCell>
                                 <TableCell className={cellClass}>{r.governorate}</TableCell>
                                 <TableCell className={cellClass}>{r.years}</TableCell>
                                 <TableCell className={cellClass}>{r.month}</TableCell>
+                                <TableCell className={cellClass}>
+                                    {[r.scenario, r.model, r.ensembleMember].filter((value) => value !== "—").join(" · ") || "—"}
+                                </TableCell>
+                                <TableCell className={cellClass}>{r.temporalResolution} · {r.aggregation}</TableCell>
+                                <TableCell className={cellClass}>{r.dataDetails}</TableCell>
                                 <TableCell className={`${cellClass} font-bold text-gray-950 text-sm`}>
                                     {r.averageFormatted}
                                 </TableCell>

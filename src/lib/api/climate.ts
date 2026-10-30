@@ -19,9 +19,28 @@ export const getProtectedAreaObservations = (
     params?: ProtectedAreaObservationParams, signal?: AbortSignal
 )=> get<ProtectedAreaObservation[]>("/protected-area-observations/", params, signal);
 
-// The Dashboard still needs its legacy full-combination list. The map uses the cascade below.
-export const getFutureScenarios = async (signal?: AbortSignal): Promise<FutureScenario[]> =>
-    (await getCompareOptions(signal)).future_combinations;
+// The Dashboard still needs its legacy model/resolution list. The comparison
+// options are more detailed and include variable, geography, and member keys.
+export const getFutureScenarios = async (signal?: AbortSignal): Promise<FutureScenario[]> => {
+    const {future_combinations: rows} = await getCompareOptions(signal);
+    const grouped = new Map<string, FutureScenario>();
+    rows.forEach((row) => {
+        const key = [row.scenario_family, row.scenario, row.model_name, row.temporal_resolution].join("|");
+        const existing = grouped.get(key);
+        if (existing) {
+            existing.count += row.row_count;
+        } else {
+            grouped.set(key, {
+                scenario_family: row.scenario_family,
+                scenario: row.scenario,
+                model_name: row.model_name,
+                temporal_resolution: row.temporal_resolution,
+                count: row.row_count,
+            });
+        }
+    });
+    return Array.from(grouped.values());
+};
 
 export const getClimateMapFilters = (
     params: ClimateMapCascadeParams = {}, signal?: AbortSignal

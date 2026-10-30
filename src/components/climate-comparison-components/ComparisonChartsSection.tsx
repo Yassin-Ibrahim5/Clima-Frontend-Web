@@ -204,8 +204,12 @@ export function ComparisonChartsSection({
     const annualChart = (
         <ProfileCard
             variant="chart"
-            title="Annual Average Series"
-            description={`Long-term historical & projected trend of ${variableName.toLowerCase()}`}
+            title={data.aggregation === "annual_total" ? "Annual Total Series" : "Annual Average Series"}
+            description={
+                data.aggregation === "annual_total"
+                    ? `Yearly accumulated ${variableName.toLowerCase()}`
+                    : `Long-term historical & projected average of ${variableName.toLowerCase()}`
+            }
             className="flex flex-col justify-between"
         >
             <div className="h-72 w-full pt-2">
