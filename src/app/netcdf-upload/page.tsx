@@ -5,10 +5,12 @@ import { uploadNetcdf, importNetcdf } from "@/lib/api/netcdf";
 import type {
   UploadNetcdfResponse,
   ImportNetcdfOptions,
+  ImportNetcdfDraftRow,
+  ImportNetcdfRowEdit,
   ImportNetcdfFileResult,
   ImportNetcdfVariableResult,
 } from "@/lib/api/types";
-import { Check, Upload, Loader2, AlertTriangle, Info, FileWarning } from "lucide-react";
+import { Check, Upload, Loader2, AlertTriangle, Info, FileWarning, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 
 /* ── label maps ────────────────────────────────────────────────────── */
 const TARGETS: Record<string, string> = {
@@ -16,9 +18,55 @@ const TARGETS: Record<string, string> = {
   historical: "Historical",
 };
 const AGG: Record<string, string> = { mean: "Mean", sum: "Sum" };
-const RES: Record<string, string> = { monthly: "Monthly", daily: "Daily" };
+const RES: Record<string, string> = { monthly: "Monthly", daily: "Daily", hourly: "Hourly" };
+const REVIEW_PAGE_SIZE = 100;
+const EDITABLE_FIELDS = new Set(["year", "month", "day", "hour", "value"]);
 
 const fmt = (n: number) => n.toLocaleString("en-US");
+const fieldLabel = (field: string) => field.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const isValidReviewRow = (values: ImportNetcdfDraftRow, resolution: string | undefined) => {
+  const year = values.year;
+  const month = values.month;
+  const value = values.value;
+  if (typeof year !== "number" || !Number.isInteger(year) || year < 1) return false;
+  if (typeof month !== "number" || !Number.isInteger(month) || month < 1 || month > 12) return false;
+  if (typeof value !== "number" || !Number.isFinite(value)) return false;
+  if (resolution !== "daily" && resolution !== "hourly") return true;
+  const day = values.day;
+  if (typeof day !== "number" || !Number.isInteger(day) || day < 1) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day > daysByMonth[month - 1]) return false;
+  if (resolution === "hourly") {
+    const hour = values.hour;
+    return typeof hour === "number" && Number.isInteger(hour) && hour >= 0 && hour <= 23;
+  }
+  return true;
+};
+const isValidReviewCell = (field: string, values: ImportNetcdfDraftRow, resolution: string | undefined) => {
+  const value = values[field];
+  if (field === "year") return typeof value === "number" && Number.isInteger(value) && value >= 1;
+  if (field === "month") return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 12;
+  if (field === "value") return typeof value === "number" && Number.isFinite(value);
+  if (field === "day" && (resolution === "daily" || resolution === "hourly")) {
+    const year = values.year;
+    const month = values.month;
+    if (typeof year !== "number" || !Number.isInteger(year) || year < 1) return false;
+    if (typeof month !== "number" || !Number.isInteger(month) || month < 1 || month > 12) return false;
+    const day = value;
+    if (typeof day !== "number" || !Number.isInteger(day) || day < 1) return false;
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return day <= daysByMonth[month - 1];
+  }
+  if (field === "hour" && resolution === "hourly") {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 23;
+  }
+  return true;
+};
+
+type ReviewRow = { id: number; values: ImportNetcdfDraftRow; originalValues: ImportNetcdfDraftRow };
+type PreviewOverrides = Partial<{ target: string; resolution: string; replace: boolean }>;
 
 /* ── step logic ────────────────────────────────────────────────────── */
 type Stage = "upload" | "review" | "done";
@@ -72,6 +120,9 @@ export default function NetcdfUploadPage() {
   const [uploadData, setUploadData] = useState<UploadNetcdfResponse | null>(null);
   const [previewResult, setPreviewResult] = useState<ImportNetcdfFileResult | null>(null);
   const [doneResult, setDoneResult] = useState<ImportNetcdfFileResult | null>(null);
+  const [draftRows, setDraftRows] = useState<ReviewRow[]>([]);
+  const [previewRowCount, setPreviewRowCount] = useState(0);
+  const [reviewPage, setReviewPage] = useState(0);
 
   const [busyText, setBusyText] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -79,29 +130,62 @@ export default function NetcdfUploadPage() {
 
   // import options
   const [optTarget, setOptTarget] = useState("");
-  const [optRes, setOptRes] = useState("monthly");
+  const [optRes, setOptRes] = useState("auto");
   const [optSource, setOptSource] = useState("");
   const [optMode, setOptMode] = useState("");
   const [optReplace, setOptReplace] = useState(true);
   const [optDelete, setOptDelete] = useState(false);
 
   /* ── helpers ─────────────────────────────────────────────────────── */
-  const buildOptions = useCallback(() => {
-    if (!uploadData) throw new Error("No upload data");
+  const buildOptions = useCallback((filename: string, overrides: PreviewOverrides = {}) => {
+    const target = overrides.target ?? optTarget;
+    const resolution = overrides.resolution ?? optRes;
+    const replace = overrides.replace ?? optReplace;
     const o: { filename: string } & ImportNetcdfOptions = {
-      filename: uploadData.filename,
-      replace: optReplace,
+      filename,
+      replace,
     };
-    if (optTarget) o.target = optTarget as "historical" | "future";
-    if (optRes !== "monthly") o.resolution = optRes as "daily";
-    if (optTarget === "historical") {
+    if (target) o.target = target as "historical" | "future";
+    if (resolution !== "auto") o.resolution = resolution as "monthly" | "daily" | "hourly";
+    if (target === "historical") {
       if (optSource.trim()) o.source = optSource.trim();
       if (optMode.trim()) o.data_mode = optMode.trim();
     }
     return o;
-  }, [uploadData, optTarget, optRes, optSource, optMode, optReplace]);
+  }, [optTarget, optRes, optSource, optMode, optReplace]);
 
   const currentStep = stage === "upload" ? 1 : stage === "review" ? 2 : 4;
+  const hasInvalidRows = draftRows.some(({ values }) => !isValidReviewRow(values, previewResult?.resolution));
+
+  /* ── 2) preview ─────────────────────────────────────────────────── */
+  const runPreviewWith = useCallback(async (data: UploadNetcdfResponse) => {
+    setPreviewResult(null);
+    setDraftRows([]);
+    setPreviewRowCount(0);
+    setReviewPage(0);
+    setBusyText("Preparing row preview…");
+    try {
+      const body = {
+        ...buildOptions(data.filename),
+        dry_run: true as const,
+        include_rows: true as const,
+      };
+      const resp = await importNetcdf(body);
+      const r = resp.results?.[0];
+      if (r) {
+        setPreviewResult(r);
+        const rows = r.preview_rows || [];
+        setDraftRows(rows.map((values, index) => ({ id: index + 1, values, originalValues: { ...values } })));
+        setPreviewRowCount(r.preview_row_count ?? rows.length);
+      } else {
+        setErrorText("No preview results returned");
+      }
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : "File analysis failed");
+    } finally {
+      setBusyText(null);
+    }
+  }, [buildOptions]);
 
   /* ── 1) upload ──────────────────────────────────────────────────── */
   const handleFile = useCallback(async (file: File | undefined) => {
@@ -119,41 +203,30 @@ export default function NetcdfUploadPage() {
       setBusyText(null);
       setErrorText(e instanceof Error ? e.message : "File upload failed");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [runPreviewWith]);
 
-  /* ── 2) preview ─────────────────────────────────────────────────── */
-  const runPreviewWith = async (data: UploadNetcdfResponse) => {
-    setPreviewResult(null);
-    try {
-      const body = {
-        filename: data.filename,
-        replace: optReplace,
-        ...(optTarget && { target: optTarget as "historical" | "future" }),
-        ...(optRes !== "monthly" && { resolution: optRes as "daily" }),
-        dry_run: true as const,
-      };
-      const resp = await importNetcdf(body);
-      const r = resp.results?.[0];
-      if (r) setPreviewResult(r);
-      else setErrorText("No preview results returned");
-    } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "File analysis failed");
-    }
-  };
-
-  const runPreview = async () => {
+  const runPreview = async (overrides: PreviewOverrides = {}) => {
     if (!uploadData) return;
     setErrorText(null);
-    setBusyText("Analyzing file…");
+    setBusyText("Preparing row preview…");
+    setPreviewResult(null);
+    setDraftRows([]);
+    setPreviewRowCount(0);
+    setReviewPage(0);
     try {
       const body = {
-        ...buildOptions(),
+        ...buildOptions(uploadData.filename, overrides),
         dry_run: true as const,
+        include_rows: true as const,
       };
       const resp = await importNetcdf(body);
       const r = resp.results?.[0];
-      if (r) setPreviewResult(r);
+      if (r) {
+        setPreviewResult(r);
+        const rows = r.preview_rows || [];
+        setDraftRows(rows.map((values, index) => ({ id: index + 1, values, originalValues: { ...values } })));
+        setPreviewRowCount(r.preview_row_count ?? rows.length);
+      }
       else setErrorText("No preview results returned");
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : "File analysis failed");
@@ -165,16 +238,34 @@ export default function NetcdfUploadPage() {
   /* ── 3) import ──────────────────────────────────────────────────── */
   const doImport = async () => {
     if (!uploadData) return;
+    if (!draftRows.length) return;
+    const activeRowIds = new Set(draftRows.map(({ id }) => id));
+    const deletedRowIds = Array.from({ length: previewRowCount }, (_, index) => index + 1)
+      .filter((id) => !activeRowIds.has(id));
+    const rowEdits: ImportNetcdfRowEdit[] = draftRows.flatMap(({ id, values, originalValues }) => {
+      const changes: ImportNetcdfRowEdit["changes"] = {};
+      for (const field of ["year", "month", "day", "hour", "value"] as const) {
+        if (values[field] !== originalValues[field]) {
+          changes[field] = typeof values[field] === "number" ? values[field] as number : null;
+        }
+      }
+      return Object.keys(changes).length
+        ? [{ id, variable: String(values.variable || ""), changes }]
+        : [];
+    });
     setErrorText(null);
     setBusyText("Importing…");
     try {
       const body = {
-        ...buildOptions(),
+        ...buildOptions(uploadData.filename),
+        row_edits: rowEdits,
+        deleted_row_ids: deletedRowIds,
         delete_after: optDelete,
       };
       const resp = await importNetcdf(body);
       const r = resp.results?.[0];
-      if (!r || r.status === "error") throw new Error((r as any)?.error || "Import failed");
+      if (!r) throw new Error("Import failed");
+      if (r.status === "error") throw new Error(r.error || "Import failed");
       setDoneResult(r);
       setStage("done");
     } catch (e) {
@@ -190,10 +281,13 @@ export default function NetcdfUploadPage() {
     setUploadData(null);
     setPreviewResult(null);
     setDoneResult(null);
+    setDraftRows([]);
+    setPreviewRowCount(0);
+    setReviewPage(0);
     setErrorText(null);
     setBusyText(null);
     setOptTarget("");
-    setOptRes("monthly");
+    setOptRes("auto");
     setOptSource("");
     setOptMode("");
     setOptReplace(true);
@@ -228,7 +322,6 @@ export default function NetcdfUploadPage() {
 
       <Stepper current={currentStep} />
 
-      {/* global status messages */}
       {busyText && (
         <div className="flex items-center gap-2.5 text-gray-500 py-1.5 mb-3">
           <Loader2 className="size-[18px] animate-spin text-emerald-600" />
@@ -325,11 +418,21 @@ export default function NetcdfUploadPage() {
             )}
             {previewResult && previewResult.status === "error" && (
               <div className="rounded-lg px-3.5 py-2.5 text-sm bg-red-50 text-red-700">
-                {(previewResult as any).error || "Failed to analyze file"}
+                {previewResult.error || "Failed to analyze file"}
               </div>
             )}
             {previewResult && previewResult.status !== "error" && (
-              <PreviewBody result={previewResult} />
+              <>
+                <PreviewBody result={previewResult} />
+                <DraftRowsTable
+                  rows={draftRows}
+                  initialCount={previewRowCount}
+                  resolution={previewResult.resolution}
+                  page={reviewPage}
+                  onPageChange={setReviewPage}
+                  onRowsChange={setDraftRows}
+                />
+              </>
             )}
 
             {/* Import options */}
@@ -343,8 +446,9 @@ export default function NetcdfUploadPage() {
                   <select
                     value={optTarget}
                     onChange={(e) => {
-                      setOptTarget(e.target.value);
-                      runPreview();
+                      const value = e.target.value;
+                      setOptTarget(value);
+                      runPreview({ target: value });
                     }}
                     className="block w-full mt-1 px-2.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 text-sm"
                   >
@@ -358,13 +462,16 @@ export default function NetcdfUploadPage() {
                   <select
                     value={optRes}
                     onChange={(e) => {
-                      setOptRes(e.target.value);
-                      runPreview();
+                      const value = e.target.value;
+                      setOptRes(value);
+                      runPreview({ resolution: value });
                     }}
                     className="block w-full mt-1 px-2.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 text-sm"
                   >
+                    <option value="auto">Auto-detect (from file)</option>
                     <option value="monthly">Monthly</option>
                     <option value="daily">Daily (future only)</option>
+                    <option value="hourly">Hourly (future only)</option>
                   </select>
                 </label>
               </div>
@@ -377,7 +484,7 @@ export default function NetcdfUploadPage() {
                       placeholder="e.g. ERA5"
                       value={optSource}
                       onChange={(e) => setOptSource(e.target.value)}
-                      onBlur={runPreview}
+                      onBlur={() => runPreview()}
                       className="block w-full mt-1 px-2.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 text-sm"
                     />
                   </label>
@@ -388,7 +495,7 @@ export default function NetcdfUploadPage() {
                       placeholder="e.g. reanalysis"
                       value={optMode}
                       onChange={(e) => setOptMode(e.target.value)}
-                      onBlur={runPreview}
+                      onBlur={() => runPreview()}
                       className="block w-full mt-1 px-2.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 text-sm"
                     />
                   </label>
@@ -400,8 +507,9 @@ export default function NetcdfUploadPage() {
                     type="checkbox"
                     checked={optReplace}
                     onChange={(e) => {
-                      setOptReplace(e.target.checked);
-                      runPreview();
+                      const checked = e.target.checked;
+                      setOptReplace(checked);
+                      runPreview({ replace: checked });
                     }}
                     className="accent-emerald-600"
                   />
@@ -423,12 +531,17 @@ export default function NetcdfUploadPage() {
             <div className="flex flex-wrap gap-2.5 mt-5">
               <button
                 type="button"
-                disabled={!previewResult || !(previewResult.variables?.length) || !!busyText}
+                disabled={!previewResult || !(previewResult.variables?.length) || !draftRows.length || hasInvalidRows || !!busyText}
                 onClick={doImport}
                 className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg px-5 py-2.5 text-sm transition-colors"
               >
-                {busyText === "Importing…" ? "Importing…" : "Import to database"}
+                {busyText === "Importing…" ? "Importing…" : `Import ${fmt(draftRows.length)} rows to database`}
               </button>
+              {hasInvalidRows && (
+                <span className="self-center text-sm text-amber-700">
+                  Correct the highlighted date, hour, and value cells before importing.
+                </span>
+              )}
             </div>
           </section>
         </>
@@ -472,6 +585,156 @@ export default function NetcdfUploadPage() {
         </section>
       )}
     </div>
+  );
+}
+
+function DraftRowsTable({
+  rows,
+  initialCount,
+  resolution,
+  page,
+  onPageChange,
+  onRowsChange,
+}: {
+  rows: ReviewRow[];
+  initialCount: number;
+  resolution: string;
+  page: number;
+  onPageChange: (page: number) => void;
+  onRowsChange: React.Dispatch<React.SetStateAction<ReviewRow[]>>;
+}) {
+  const pageCount = Math.max(1, Math.ceil(rows.length / REVIEW_PAGE_SIZE));
+  const start = page * REVIEW_PAGE_SIZE;
+  const visibleRows = rows.slice(start, start + REVIEW_PAGE_SIZE);
+  const columns = rows[0] ? Object.keys(rows[0].values) : [];
+  const removedCount = Math.max(0, initialCount - rows.length);
+
+  const updateCell = (rowId: number, field: string, rawValue: string) => {
+    const value = rawValue === "" ? null : Number(rawValue);
+    onRowsChange((current) => current.map((row) =>
+      row.id === rowId ? { ...row, values: { ...row.values, [field]: value } } : row,
+    ));
+  };
+
+  const removeRow = (rowId: number) => {
+    const remainingCount = rows.length - 1;
+    onRowsChange((current) => current.filter((row) => row.id !== rowId));
+    onPageChange(Math.min(page, Math.max(0, Math.ceil(remainingCount / REVIEW_PAGE_SIZE) - 1)));
+  };
+
+  return (
+    <section className="mt-5 border-t border-gray-100 pt-4" aria-label="Rows to import">
+      <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
+        <div>
+          <h3 className="font-semibold text-gray-900">Rows to import</h3>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Edit the available date, hour, and value fields, or remove a row before importing.
+          </p>
+        </div>
+        <div className="text-sm text-gray-600 tabular-nums" aria-live="polite">
+          {fmt(rows.length)} of {fmt(initialCount)} rows selected
+          {removedCount > 0 && <span className="text-amber-700"> · {fmt(removedCount)} removed</span>}
+        </div>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+          No rows are selected. Keep at least one row to continue.
+        </div>
+      ) : (
+        <>
+          <div className="overflow-auto max-h-[520px] rounded-lg border border-gray-200">
+            <table className="min-w-full text-xs border-collapse">
+              <thead className="sticky top-0 z-10 bg-gray-50 text-gray-600">
+                <tr>
+                  <th className="sticky left-0 bg-gray-50 px-2.5 py-2 text-start font-semibold border-b border-gray-200">#</th>
+                  {columns.map((column) => (
+                    <th key={column} className="px-2.5 py-2 text-start font-semibold whitespace-nowrap border-b border-gray-200">
+                      {fieldLabel(column)}
+                    </th>
+                  ))}
+                  <th className="sticky right-0 bg-gray-50 px-2.5 py-2 border-b border-gray-200" aria-label="Remove row" />
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((row, index) => (
+                  <tr key={row.id} className="odd:bg-white even:bg-gray-50/60 hover:bg-emerald-50/40">
+                    <td className="sticky left-0 bg-inherit px-2.5 py-1.5 text-gray-500 tabular-nums border-b border-gray-100">
+                      {fmt(start + index + 1)}
+                    </td>
+                    {columns.map((column) => {
+                      const value = row.values[column];
+                      const editable = EDITABLE_FIELDS.has(column)
+                        && !(column === "day" && resolution !== "daily" && resolution !== "hourly")
+                        && !(column === "hour" && resolution !== "hourly");
+                      const invalid = editable && !isValidReviewCell(column, row.values, resolution);
+                      return (
+                        <td key={column} className="px-2 py-1.5 border-b border-gray-100">
+                          {editable ? (
+                            <input
+                              type="number"
+                              step={column === "value" ? "any" : "1"}
+                              min={column === "hour" ? 0 : column === "year" || column === "month" || column === "day" ? 1 : undefined}
+                              max={column === "month" ? 12 : column === "day" ? 31 : column === "hour" ? 23 : undefined}
+                              value={value ?? ""}
+                              onChange={(event) => updateCell(row.id, column, event.target.value)}
+                              aria-label={`${fieldLabel(column)} for row ${start + index + 1}`}
+                              className={`w-24 rounded-md border bg-white px-2 py-1.5 text-gray-900 focus:outline-none focus:ring-1 ${invalid ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-200 focus:border-emerald-600 focus:ring-emerald-600"}`}
+                            />
+                          ) : (
+                            <span className="inline-block min-w-12 max-w-56 truncate px-1.5 py-1.5 text-gray-700" title={String(value ?? "")}>
+                              {value === null || value === undefined || value === "" ? "—" : String(value)}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="sticky right-0 bg-inherit px-2 py-1 border-b border-gray-100">
+                      <button
+                        type="button"
+                        onClick={() => removeRow(row.id)}
+                        aria-label={`Remove row ${start + index + 1}`}
+                        title="Remove row"
+                        className="grid size-8 place-items-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-3 text-sm text-gray-600">
+            <span>
+              Showing {fmt(start + 1)}–{fmt(Math.min(start + REVIEW_PAGE_SIZE, rows.length))} of {fmt(rows.length)}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 0}
+                onClick={() => onPageChange(page - 1)}
+                aria-label="Previous page"
+                className="grid size-8 place-items-center rounded-md border border-gray-200 disabled:opacity-40"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <span className="min-w-16 text-center tabular-nums">{page + 1} / {pageCount}</span>
+              <button
+                type="button"
+                disabled={page >= pageCount - 1}
+                onClick={() => onPageChange(page + 1)}
+                aria-label="Next page"
+                className="grid size-8 place-items-center rounded-md border border-gray-200 disabled:opacity-40"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -521,7 +784,7 @@ function PreviewBody({ result: r }: { result: ImportNetcdfFileResult }) {
                 <th className="text-start px-3 py-2.5 border-b border-gray-100">File variable</th>
                 <th className="text-start px-3 py-2.5 border-b border-gray-100">Saved as</th>
                 <th className="text-start px-3 py-2.5 border-b border-gray-100">Unit</th>
-                <th className="text-start px-3 py-2.5 border-b border-gray-100">Monthly aggregation</th>
+                <th className="text-start px-3 py-2.5 border-b border-gray-100">Aggregation</th>
               </tr>
             </thead>
             <tbody>
