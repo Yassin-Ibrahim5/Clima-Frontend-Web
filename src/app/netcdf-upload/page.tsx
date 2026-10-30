@@ -24,7 +24,15 @@ const EDITABLE_FIELDS = new Set(["year", "month", "day", "hour", "value"]);
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const fieldLabel = (field: string) => field.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-const isValidReviewRow = (values: ImportNetcdfDraftRow, resolution: string | undefined) => {
+const daysInMonth = (year: number, month: number, calendar = "standard") => {
+  const name = calendar.toLowerCase();
+  if (name === "360_day") return 30;
+  if (["noleap", "365_day"].includes(name)) return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (["all_leap", "366_day"].includes(name)) return [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+};
+const isValidReviewRow = (values: ImportNetcdfDraftRow, resolution: string | undefined, calendar?: string) => {
   const year = values.year;
   const month = values.month;
   const value = values.value;
@@ -34,16 +42,14 @@ const isValidReviewRow = (values: ImportNetcdfDraftRow, resolution: string | und
   if (resolution !== "daily" && resolution !== "hourly") return true;
   const day = values.day;
   if (typeof day !== "number" || !Number.isInteger(day) || day < 1) return false;
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (day > daysByMonth[month - 1]) return false;
+  if (day > daysInMonth(year, month, calendar)) return false;
   if (resolution === "hourly") {
     const hour = values.hour;
     return typeof hour === "number" && Number.isInteger(hour) && hour >= 0 && hour <= 23;
   }
   return true;
 };
-const isValidReviewCell = (field: string, values: ImportNetcdfDraftRow, resolution: string | undefined) => {
+const isValidReviewCell = (field: string, values: ImportNetcdfDraftRow, resolution: string | undefined, calendar?: string) => {
   const value = values[field];
   if (field === "year") return typeof value === "number" && Number.isInteger(value) && value >= 1;
   if (field === "month") return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 12;
@@ -55,9 +61,7 @@ const isValidReviewCell = (field: string, values: ImportNetcdfDraftRow, resoluti
     if (typeof month !== "number" || !Number.isInteger(month) || month < 1 || month > 12) return false;
     const day = value;
     if (typeof day !== "number" || !Number.isInteger(day) || day < 1) return false;
-    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    return day <= daysByMonth[month - 1];
+    return day <= daysInMonth(year, month, calendar);
   }
   if (field === "hour" && resolution === "hourly") {
     return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 23;
@@ -155,7 +159,7 @@ export default function NetcdfUploadPage() {
   }, [optTarget, optRes, optSource, optMode, optReplace]);
 
   const currentStep = stage === "upload" ? 1 : stage === "review" ? 2 : 4;
-  const hasInvalidRows = draftRows.some(({ values }) => !isValidReviewRow(values, previewResult?.resolution));
+  const hasInvalidRows = draftRows.some(({ values }) => !isValidReviewRow(values, previewResult?.resolution, previewResult?.calendar));
 
   /* ── 2) preview ─────────────────────────────────────────────────── */
   const runPreviewWith = useCallback(async (data: UploadNetcdfResponse) => {
@@ -428,6 +432,7 @@ export default function NetcdfUploadPage() {
                   rows={draftRows}
                   initialCount={previewRowCount}
                   resolution={previewResult.resolution}
+                  calendar={previewResult.calendar}
                   page={reviewPage}
                   onPageChange={setReviewPage}
                   onRowsChange={setDraftRows}
@@ -592,6 +597,7 @@ function DraftRowsTable({
   rows,
   initialCount,
   resolution,
+  calendar,
   page,
   onPageChange,
   onRowsChange,
@@ -599,6 +605,7 @@ function DraftRowsTable({
   rows: ReviewRow[];
   initialCount: number;
   resolution: string;
+  calendar: string;
   page: number;
   onPageChange: (page: number) => void;
   onRowsChange: React.Dispatch<React.SetStateAction<ReviewRow[]>>;
@@ -667,7 +674,7 @@ function DraftRowsTable({
                       const editable = EDITABLE_FIELDS.has(column)
                         && !(column === "day" && resolution !== "daily" && resolution !== "hourly")
                         && !(column === "hour" && resolution !== "hourly");
-                      const invalid = editable && !isValidReviewCell(column, row.values, resolution);
+                      const invalid = editable && !isValidReviewCell(column, row.values, resolution, calendar);
                       return (
                         <td key={column} className="px-2 py-1.5 border-b border-gray-100">
                           {editable ? (

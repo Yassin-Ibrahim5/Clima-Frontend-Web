@@ -82,6 +82,7 @@ export interface ImportNetcdfFileResult {
     target: "historical" | "future";
     resolution: string;
     time_kind: string;
+    calendar: string;
     years: number[];
     governorates_used: number;
     governorates_skipped_outside_grid: string[];

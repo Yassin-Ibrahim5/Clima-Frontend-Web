@@ -5,7 +5,7 @@ import type {
     UploadNetcdfResponse,
 } from "./types";
 
-/** Admin only. Uploads and inspects a file; does NOT import it. Max 25 MB. */
+/** Admin only. Uploads and inspects a NetCDF file; does NOT import it. */
 export const uploadNetcdf = (file: File) => {
     const form = new FormData();
     form.append("file", file);
