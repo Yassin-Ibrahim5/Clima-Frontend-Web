@@ -1,14 +1,11 @@
-import type {GeographyType, MonthParam, TemporalResolution} from "./common";
+import type {GeographyType, TemporalResolution} from "./common";
 
 // ---- 6.1 / 6.2 Latest historical maps -----------------------------------
 
 export interface ClimateMapParams {
-    /** Default `tmp`. */
-    variable?: string;
-    /** Default 2024. */
-    year?: number;
-    /** Default 1. */
-    month?: number;
+    variable: string;
+    year: number;
+    month: number;
 }
 
 /** One value per governorate (6.1) or protected area (6.2). */
@@ -29,23 +26,18 @@ export interface ClimateMapPoint {
 
 // ---- 6.3 Future map ------------------------------------------------------
 
+/** A future map selection; the endpoint returns all available geographic coverage. */
 export interface FutureClimateMapParams {
-    /** Default `governorate`. */
-    geography_type?: GeographyType;
-    /** Default `tmp`. */
-    variable?: string;
-    /** Default `SSP`. */
+    variable: string;
     scenario_family?: string;
-    /** Default `SSP2-4.5`. */
-    scenario?: string;
+    scenario: string;
     /** Omit to include all models. */
     model_name?: string;
-    /** Default `monthly`. */
-    temporal_resolution?: TemporalResolution;
-    /** Default 2050. */
-    year?: number;
-    /** Default 1. */
-    month?: number;
+    /** Omit to average across available ensemble members. */
+    ensemble_member?: string;
+    temporal_resolution: TemporalResolution;
+    year: number;
+    month: number;
     /** Required for daily / hourly. */
     day?: number;
     /** Required for hourly (0–23). */
@@ -63,7 +55,8 @@ export interface FutureClimateMapPoint {
     unit: string;
     scenario_family: string;
     scenario: string;
-    model_name: string;
+    model_name: string | null;
+    ensemble_member: string | null;
     temporal_resolution: TemporalResolution;
     year: number;
     month: number;
@@ -76,18 +69,17 @@ export interface FutureClimateMapPoint {
 
 // ---- 6.4 Future heat days map --------------------------------------------
 
+/** A heat-days selection; the endpoint returns all available geographic coverage. */
 export interface FutureHeatDaysParams {
-    /** Default `governorate`. */
-    geography_type?: GeographyType;
-    /** Default `tmx` (should be a max-temperature variable). */
-    variable?: string;
+    /** Heat-day filters use the available maximum-temperature variable. */
+    variable: string;
     scenario_family?: string;
-    scenario?: string;
+    scenario: string;
     model_name?: string;
-    /** Default 2030. */
-    year?: number;
-    /** 1–12 or "all" (default: all months). */
-    month?: MonthParam;
+    /** Omit to average across available ensemble members. */
+    ensemble_member?: string;
+    year: number;
+    month: number;
     /** °C, default 40. */
     threshold?: number;
 }
@@ -109,6 +101,7 @@ export interface FutureHeatDaysPoint {
     scenario_family: string;
     scenario: string;
     model_name: string | null;
+    ensemble_member?: string | null;
     temporal_resolution: "daily_count";
     year: number;
     month: number | null;

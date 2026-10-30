@@ -46,7 +46,14 @@ export interface PaginatedResponse<T> extends ListResponse<T> {
 /** The three error shapes documented in section 12 (all fields optional). */
 export interface ApiErrorBody {
     ok?: false;
-    error?: string;
+    error?: string | {
+        code?: string;
+        field?: string;
+        message?: string;
+        value?: unknown;
+        allowed_values?: unknown[];
+        required?: string[];
+    };
     message?: string;
     layer_id?: number;
 }

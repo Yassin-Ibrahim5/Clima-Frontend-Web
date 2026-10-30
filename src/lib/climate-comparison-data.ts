@@ -12,7 +12,7 @@ export const SIDE_COLORS = [
 ];
 
 export interface PresetItem {
-    id: "periods" | "govs" | "hist-fut" | "scen" | "months";
+    id: "periods" | "hist-fut" | "scen" | "months";
     label: string;
     description: string;
 }
@@ -22,11 +22,6 @@ export const COMPARISON_PRESETS: PresetItem[] = [
         id: "periods",
         label: "Period vs Period",
         description: "Compare historical 1991–2020 with recent 2021–2024",
-    },
-    {
-        id: "govs",
-        label: "Governorate vs Governorate",
-        description: "Compare multiple governorates over the same baseline period",
     },
     {
         id: "hist-fut",

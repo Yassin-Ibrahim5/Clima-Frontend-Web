@@ -11,6 +11,8 @@ import {useClimateCompare, useCompareOptions} from "@/hooks/use-climate-comparis
 import {useProfileReference} from "@/hooks/use-climate-profile";
 import {COMPARISON_PRESETS, MONTH_OPTIONS, SIDE_COLORS} from "@/lib/climate-comparison-data";
 import {
+    buildComparisonSideLabel,
+    buildDetailedComparisonSideLabel,
     buildComparisonSummary,
     createDefaultSide,
     downloadComparisonCsv,
@@ -21,7 +23,7 @@ import {
     type ComparisonSideForm,
     type PresetType,
 } from "@/lib/mappers/comparison";
-import {toGovernorateOptions, toScenarioOptions, toVariableOptions} from "@/lib/mappers/profile";
+import {toVariableOptions} from "@/lib/mappers/profile";
 import {ComparisonSideCard} from "@/components/climate-comparison-components/ComparisonSideCard";
 import {ComparisonChartsSection} from "@/components/climate-comparison-components/ComparisonChartsSection";
 import {ComparisonOverviewCard} from "@/components/climate-comparison-components/ComparisonOverviewCard";
@@ -33,6 +35,7 @@ const EMPTY_GLOBAL: ComparisonGlobalSettings = {
     variable: "",
     governorate: "",
     month: "all",
+    aggregation: "average",
 };
 
 export default function ClimateComparisons() {
@@ -51,24 +54,20 @@ export default function ClimateComparisons() {
     useEffect(() => {
         if (!reference.data || submitted) return;
 
-        const {governorates, variables} = reference.data;
+        const {variables} = reference.data;
         const defaultVar =
             variables.find((v) => v.code === "tmp")?.code ||
             variables.find((v) => v.code === "tas")?.code ||
             variables[0]?.code ||
             "tmp";
-        const defaultGov =
-            governorates.find((g) => g.code === "cairo")?.code ||
-            governorates[0]?.code ||
-            "cairo";
-
         const initialGlobal: ComparisonGlobalSettings = {
             variable: defaultVar,
-            governorate: defaultGov,
+            governorate: "",
             month: "all",
+            aggregation: "average",
         };
 
-        const initialSides = generatePresetSides("periods", reference.data, options.data);
+        const initialSides = generatePresetSides("periods", reference.data, options.data, defaultVar);
 
         queueMicrotask(() => {
             setGlobalSettings(initialGlobal);
@@ -91,21 +90,6 @@ export default function ClimateComparisons() {
         [reference.data]
     );
 
-    const governorateOptions = useMemo<FilterOption[]>(
-        () => (reference.data ? toGovernorateOptions(reference.data) : []),
-        [reference.data]
-    );
-
-    const scenarioOptions = useMemo<FilterOption[]>(
-        () => (reference.data ? toScenarioOptions(reference.data) : []),
-        [reference.data]
-    );
-
-    const globalGovLabel = useMemo(() => {
-        const found = governorateOptions.find((g) => g.value === globalSettings.governorate);
-        return found ? found.label : globalSettings.governorate;
-    }, [governorateOptions, globalSettings.governorate]);
-
     const globalMonthLabel = useMemo(() => {
         const found = MONTH_OPTIONS.find((m) => m.value === globalSettings.month);
         return found ? found.label : globalSettings.month;
@@ -113,12 +97,34 @@ export default function ClimateComparisons() {
 
     // Handlers
     const handleGlobalChange = (key: keyof ComparisonGlobalSettings, value: string | null) => {
-        setGlobalSettings((prev) => ({...prev, [key]: value ?? ""}));
+        setGlobalSettings((prev) => key === "aggregation"
+            ? {...prev, aggregation: (value ?? "average") as ComparisonGlobalSettings["aggregation"]}
+            : {...prev, [key]: value ?? ""});
+        if (key === "variable") {
+            const nextFutureGeography = options.data?.future_combinations.find((item) => item.variable === value)?.geography_type ?? "governorate";
+            setSides((previous) => previous.map((side) => ({
+                ...side,
+                geographyType: side.source === "future" ? nextFutureGeography : "governorate",
+                geographyCode: "",
+                governorate: "",
+                scenarioFamily: "",
+                scenario: "",
+                modelName: "",
+                ensembleMember: "",
+                temporalResolution: "monthly",
+                day: "",
+                hour: "",
+                dataMode: "",
+                futureSource: "",
+                dataQuality: "",
+                method: "",
+            })));
+        }
     };
 
     const handleApplyPreset = (presetId: PresetType) => {
         setActivePreset(presetId);
-        const presetSides = generatePresetSides(presetId, reference.data, options.data);
+        const presetSides = generatePresetSides(presetId, reference.data, options.data, globalSettings.variable);
         setSides(presetSides);
 
         const req = toCompareRequest(globalSettings, presetSides);
@@ -139,10 +145,22 @@ export default function ClimateComparisons() {
                 ? {
                       source: lastSide.source,
                       governorate: lastSide.governorate,
+                      geographyType: lastSide.geographyType,
+                      geographyCode: lastSide.geographyCode,
                       startYear: lastSide.startYear,
                       endYear: lastSide.endYear,
                       month: lastSide.month,
+                      scenarioFamily: lastSide.scenarioFamily,
                       scenario: lastSide.scenario,
+                      modelName: lastSide.modelName,
+                      ensembleMember: lastSide.ensembleMember,
+                      temporalResolution: lastSide.temporalResolution,
+                      day: lastSide.day,
+                      hour: lastSide.hour,
+                      dataMode: lastSide.dataMode,
+                      futureSource: lastSide.futureSource,
+                      dataQuality: lastSide.dataQuality,
+                      method: lastSide.method,
                   }
                 : {}
         );
@@ -173,7 +191,40 @@ export default function ClimateComparisons() {
     const handleSideChange = (id: string, updates: Partial<ComparisonSideForm>) => {
         setActivePreset(null);
         setSides((prev) =>
-            prev.map((s) => (s.id === id ? {...s, ...updates} : s))
+            prev.map((s) => {
+                if (s.id !== id) return s;
+                const next = {...s, ...updates};
+                if (updates.geographyType && updates.geographyType !== s.geographyType) {
+                    next.geographyCode = "";
+                    next.governorate = "";
+                    next.scenarioFamily = "";
+                    next.scenario = "";
+                    next.modelName = "";
+                    next.ensembleMember = "";
+                    next.temporalResolution = "monthly";
+                    next.day = "";
+                    next.hour = "";
+                }
+                if (updates.scenarioFamily !== undefined && updates.scenarioFamily !== s.scenarioFamily) {
+                    next.scenario = "";
+                    next.modelName = "";
+                    next.ensembleMember = "";
+                }
+                if (updates.scenario !== undefined && updates.scenario !== s.scenario) {
+                    next.modelName = "";
+                    next.ensembleMember = "";
+                }
+                if (updates.temporalResolution && updates.temporalResolution !== s.temporalResolution) {
+                    next.day = "";
+                    next.hour = "";
+                    next.modelName = "";
+                    next.ensembleMember = "";
+                }
+                if (updates.modelName !== undefined && updates.modelName !== s.modelName) {
+                    next.ensembleMember = "";
+                }
+                return next;
+            })
         );
     };
 
@@ -200,22 +251,13 @@ export default function ClimateComparisons() {
         };
     }, [data]);
 
-    const missingFutureGovernorate = useMemo(() => {
-        if (!options.data || !submitted) return null;
-        const missingCodes = options.data.governorates_without_future_data || [];
-        const missingSide = submitted.sides.find(
-            (s) => s.source === "future" && s.governorate && missingCodes.includes(s.governorate)
-        );
-        return missingSide?.governorate ?? null;
-    }, [options.data, submitted]);
-
     const showSkeleton = !data && comparison.isLoading;
 
     return (
         <main className="mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pl-8 lg:pt-16">
             <PageHeader
                 title="Climate Comparisons"
-                subtitle="Compare multiple time periods, governorates, future scenarios, and months (up to 8 sides with baseline analysis)."
+                subtitle="Compare historical and future climate data across locations, resolutions, models, and ensemble members."
                 action={
                     <ActionButton
                         variant="outline"
@@ -264,7 +306,7 @@ export default function ClimateComparisons() {
                 {/* Global Settings */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
                     <h3 className="text-sm font-semibold text-gray-900 mb-3">General Settings</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div className="flex flex-col gap-1.5">
                             <label className="text-xs font-medium text-gray-700">Climate Variable</label>
                             <FilterSelect
@@ -273,17 +315,6 @@ export default function ClimateComparisons() {
                                 options={variableOptions}
                                 value={globalSettings.variable}
                                 onValueChange={(_, v) => handleGlobalChange("variable", v)}
-                            />
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-gray-700">Default Governorate</label>
-                            <FilterSelect
-                                id="global_governorate"
-                                label="Default Governorate"
-                                options={governorateOptions}
-                                value={globalSettings.governorate}
-                                onValueChange={(_, v) => handleGlobalChange("governorate", v)}
                             />
                         </div>
 
@@ -297,7 +328,25 @@ export default function ClimateComparisons() {
                                 onValueChange={(_, v) => handleGlobalChange("month", v)}
                             />
                         </div>
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs font-medium text-gray-700">Measure</label>
+                            <FilterSelect
+                                id="global_aggregation"
+                                label="Measure"
+                                options={[
+                                    {value: "average", label: "Average value"},
+                                    {value: "annual_total", label: "Annual total"},
+                                ]}
+                                value={globalSettings.aggregation}
+                                onValueChange={(_, v) => handleGlobalChange("aggregation", v as ComparisonGlobalSettings["aggregation"])}
+                            />
+                        </div>
                     </div>
+                    {globalSettings.aggregation === "annual_total" && (
+                        <p className="mt-3 text-xs text-gray-500">
+                            Adds selected records within each year, then averages the yearly totals. Use this for accumulated values such as precipitation.
+                        </p>
+                    )}
                 </div>
 
                 {/* Sides List */}
@@ -333,10 +382,12 @@ export default function ClimateComparisons() {
                                 color={SIDE_COLORS[idx % SIDE_COLORS.length]}
                                 canDelete={sides.length > 2}
                                 canDuplicate={sides.length < 8}
-                                governorateOptions={governorateOptions}
-                                scenarioOptions={scenarioOptions}
-                                globalGovernorateLabel={globalGovLabel}
+                                variableCode={globalSettings.variable}
+                                options={options.data}
                                 globalMonthLabel={globalMonthLabel}
+                                globalMonth={globalSettings.month}
+                                dynamicLabel={buildComparisonSideLabel(side)}
+                                dynamicLabelDetails={buildDetailedComparisonSideLabel(globalSettings, side, reference.data)}
                                 onChange={handleSideChange}
                                 onDuplicate={handleDuplicateSide}
                                 onDelete={handleDeleteSide}
@@ -362,13 +413,6 @@ export default function ClimateComparisons() {
             {formError && (
                 <div className="mt-4 rounded-xl border border-red-300 bg-red-50 p-3.5 text-xs text-red-800">
                     {formError}
-                </div>
-            )}
-
-            {missingFutureGovernorate && (
-                <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-800">
-                    Future climate projections are not available for governorate:{" "}
-                    <strong>{missingFutureGovernorate}</strong>. Please select another governorate or use historical data.
                 </div>
             )}
 

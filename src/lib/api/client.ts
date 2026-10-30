@@ -48,13 +48,12 @@ api.interceptors.response.use(
             body = data as ApiErrorBody | undefined;
         }
 
-        return Promise.reject(
-            new ApiError(
-                error.response?.status ?? 0,
-                body?.error ?? body?.message ?? error.message,
-                body
-            )
-        );
+        const errorDetail = body?.error;
+        const message = typeof errorDetail === "string"
+            ? errorDetail
+            : errorDetail?.message ?? body?.message ?? error.message;
+
+        return Promise.reject(new ApiError(error.response?.status ?? 0, message, body));
     }
 );
 

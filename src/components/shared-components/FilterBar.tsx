@@ -10,6 +10,7 @@ export interface FilterConfig {
     id: string;
     label: string;
     options?: FilterOption[];
+    disabled?: boolean;
 }
 
 export interface FilterBarProps {
@@ -17,11 +18,12 @@ export interface FilterBarProps {
     values: Record<string, string | null>;
     onChange: (id: string, value: string | null) => void;
     onSubmit: (e: React.SubmitEvent<HTMLFormElement>) => void;
+    submitDisabled?: boolean;
     className?: string;
 }
 
 export function FilterBar(
-    {filters, values, onChange, onSubmit, className}: FilterBarProps) {
+    {filters, values, onChange, onSubmit, submitDisabled, className}: FilterBarProps) {
 
     return (
         <form
@@ -34,11 +36,11 @@ export function FilterBar(
                     key={f.id}
                     {...f}
                     options={f.options ?? []}
-                    value={values[f.id] ?? undefined}
+                    value={values[f.id] ?? ""}
                     onValueChange={onChange}
                 />
             ))}
-            <ActionButton type="submit" icon={RefreshCw} className="w-1/2 justify-center justify-self-end">
+            <ActionButton type="submit" icon={RefreshCw} disabled={submitDisabled} className="w-1/2 justify-center justify-self-end">
                 Update
             </ActionButton>
         </form>

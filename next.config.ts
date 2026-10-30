@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const apiBackendOrigin = (
-  process.env.API_BACKEND_ORIGIN ?? "http://localhost:8000"
+  // Django's runserver is commonly bound to 127.0.0.1 on Windows. Use that
+  // address for the server-side rewrite while the browser continues to call
+  // this Next.js app at /api/v1.
+  process.env.API_BACKEND_ORIGIN ?? "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {

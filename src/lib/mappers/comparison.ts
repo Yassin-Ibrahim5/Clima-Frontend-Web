@@ -5,29 +5,43 @@ import type {
     CompareResponse,
     CompareSide,
     CompareSource,
+    CompareAggregation,
     MonthParam,
     ProfileReference,
 } from "@/lib/api";
 import {SIDE_COLORS} from "@/lib/climate-comparison-data";
 import {toScenarioOptions} from "@/lib/mappers/profile";
 
-export type PresetType = "periods" | "govs" | "hist-fut" | "scen" | "months";
+export type PresetType = "periods" | "hist-fut" | "scen" | "months";
 
 export interface ComparisonSideForm {
     id: string;
     label: string;
     source: CompareSource;
     governorate: string; // empty means inherit global default
+    geographyType: string;
+    geographyCode: string; // empty means all locations, except governorates inherit the global default
     startYear: number;
     endYear: number;
     month: string; // "" means inherit global month, "all", or "1".."12"
-    scenario: string; // for future sides
+    scenarioFamily: string;
+    scenario: string;
+    modelName: string;
+    ensembleMember: string;
+    temporalResolution: "monthly" | "daily" | "hourly";
+    day: string;
+    hour: string;
+    dataMode: string;
+    futureSource: string;
+    dataQuality: string;
+    method: string;
 }
 
 export interface ComparisonGlobalSettings {
     variable: string;
     governorate: string;
     month: string;
+    aggregation: CompareAggregation;
 }
 
 export const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -66,10 +80,22 @@ export function createDefaultSide(
         label: "",
         source: "historical",
         governorate: "",
+        geographyType: "governorate",
+        geographyCode: "",
         startYear: 1991,
         endYear: 2020,
         month: "",
+        scenarioFamily: "",
         scenario: "SSP2-4.5",
+        modelName: "",
+        ensembleMember: "",
+        temporalResolution: "monthly",
+        day: "",
+        hour: "",
+        dataMode: "",
+        futureSource: "",
+        dataQuality: "",
+        method: "",
         ...partial,
     };
 }
@@ -77,20 +103,45 @@ export function createDefaultSide(
 export function generatePresetSides(
     preset: PresetType,
     ref?: ProfileReference,
-    options?: CompareOptions
+    options?: CompareOptions,
+    variableCode?: string
 ): ComparisonSideForm[] {
-    const scens = ref?.scenarios?.length
-        ? ref.scenarios
-        : options?.future_combinations?.map((c) => c.scenario).filter(Boolean) ?? [];
+    const availableCombinations = (options?.future_combinations ?? []).filter(
+        (item) => !variableCode || item.variable === variableCode
+    );
+    const historicalTypes = new Set(
+        (options?.historical_combinations ?? [])
+            .filter((item) => !variableCode || item.variable === variableCode)
+            .map((item) => item.dataset)
+    );
+    const futureTypes = [...new Set(availableCombinations.map((item) => item.geography_type))];
+    const futureGeographyType = futureTypes[0] ?? "governorate";
+    const sharedGeographyType = futureTypes.find((type) => historicalTypes.has(type as "governorate" | "protected_area"));
+    const historicalGeographyType = sharedGeographyType ?? "governorate";
+    const availableScenarios = [...new Set(
+        availableCombinations
+            .filter((item) => item.geography_type === futureGeographyType)
+            .map((item) => item.scenario)
+    )];
+    const scens = availableScenarios.length
+        ? availableScenarios
+        : ref?.scenarios?.length ? ref.scenarios : [];
     const scen1 = scens[0] || "SSP2-4.5";
     const scen2 = scens[1] || "SSP5-8.5";
-
-    const govs = ref?.governorates ?? [];
-    const findGov = (code: string) => govs.find((g) => g.code.toLowerCase() === code.toLowerCase());
-
-    const gov1 = findGov("cairo") || govs[0] || {code: "cairo", name_en: "Cairo"};
-    const gov2 = findGov("giza") || govs[1] || {code: "giza", name_en: "Giza"};
-    const gov3 = findGov("alexandria") || govs[2] || {code: "alexandria", name_en: "Alexandria"};
+    const combinationForScenario = (scenario: string) => availableCombinations.find(
+        (item) => item.scenario === scenario && item.geography_type === futureGeographyType
+    );
+    const familyForScenario = (scenario: string) => combinationForScenario(scenario)?.scenario_family ?? "";
+    const resolutionForScenario = (scenario: string) => {
+        const family = familyForScenario(scenario);
+        const combinations = availableCombinations.filter(
+            (item) => item.scenario === scenario && item.geography_type === futureGeographyType &&
+                (!family || item.scenario_family === family)
+        );
+        return combinations.some((item) => item.temporal_resolution === "monthly")
+            ? "monthly"
+            : combinations[0]?.temporal_resolution ?? "monthly";
+    };
 
     const histMin = ref?.year_ranges?.historical?.min ?? 1991;
     const histMax = ref?.year_ranges?.historical?.max ?? 2020;
@@ -114,45 +165,24 @@ export function generatePresetSides(
                 }),
             ];
 
-        case "govs":
-            return [
-                createDefaultSide({
-                    governorate: gov1.code,
-                    label: gov1.name_en || "Cairo",
-                    source: "historical",
-                    startYear: 1991,
-                    endYear: 2020,
-                }),
-                createDefaultSide({
-                    governorate: gov2.code,
-                    label: gov2.name_en || "Giza",
-                    source: "historical",
-                    startYear: 1991,
-                    endYear: 2020,
-                }),
-                createDefaultSide({
-                    governorate: gov3.code,
-                    label: gov3.name_en || "Alexandria",
-                    source: "historical",
-                    startYear: 1991,
-                    endYear: 2020,
-                }),
-            ];
-
         case "hist-fut":
             return [
                 createDefaultSide({
                     label: "Historical 1991–2020",
                     source: "historical",
+                    geographyType: historicalGeographyType,
                     startYear: 1991,
                     endYear: 2020,
                 }),
                 createDefaultSide({
                     label: `Future 2041–2060 (${scen1})`,
                     source: "future",
+                    geographyType: futureGeographyType,
                     startYear: futMin,
                     endYear: futMax,
+                    scenarioFamily: familyForScenario(scen1),
                     scenario: scen1,
+                    temporalResolution: resolutionForScenario(scen1),
                 }),
             ];
 
@@ -161,16 +191,22 @@ export function generatePresetSides(
                 createDefaultSide({
                     label: scen1,
                     source: "future",
+                    geographyType: futureGeographyType,
                     startYear: futMin,
                     endYear: futMax,
+                    scenarioFamily: familyForScenario(scen1),
                     scenario: scen1,
+                    temporalResolution: resolutionForScenario(scen1),
                 }),
                 createDefaultSide({
                     label: scen2,
                     source: "future",
+                    geographyType: futureGeographyType,
                     startYear: futMin,
                     endYear: futMax,
+                    scenarioFamily: familyForScenario(scen2),
                     scenario: scen2,
+                    temporalResolution: resolutionForScenario(scen2),
                 }),
             ];
 
@@ -198,6 +234,36 @@ export function toComparisonScenarioOptions(ref: ProfileReference | undefined): 
     return ref ? toScenarioOptions(ref) : [];
 }
 
+export function buildComparisonSideLabel(
+    side: ComparisonSideForm
+): string {
+    const source = side.source === "future" ? "Future" : "Historical";
+    return `${source} · ${side.startYear}–${side.endYear}`;
+}
+
+export function buildDetailedComparisonSideLabel(
+    global: ComparisonGlobalSettings,
+    side: ComparisonSideForm,
+    ref?: ProfileReference
+): string {
+    const variable = ref?.variables.find((item) => item.code === global.variable)?.name_en || global.variable || "Climate";
+    const geographyType = side.geographyType.replaceAll("_", " ");
+    const geography = geographyType === "governorate" ? "All governorates" : `All ${geographyType} locations`;
+    const monthValue = side.month || global.month;
+    const month = monthValue === "all" || monthValue === ""
+        ? "All months"
+        : (MONTH_LONG[Number(monthValue) - 1] || String(monthValue));
+    const detailedParts = [variable, side.source === "future" ? "Future" : "Historical", `${geographyType}: ${geography}`, `${side.startYear}–${side.endYear}`, month];
+    if (side.source === "future") {
+        if (side.scenario) detailedParts.push(side.scenario);
+        detailedParts.push(side.temporalResolution);
+        if (side.day) detailedParts.push(`Day ${side.day}`);
+        if (side.hour) detailedParts.push(`Hour ${side.hour}`);
+    }
+    if (global.aggregation === "annual_total") detailedParts.push("Annual total");
+    return detailedParts.filter(Boolean).join(" · ");
+}
+
 export function toCompareRequest(
     global: ComparisonGlobalSettings,
     sides: ComparisonSideForm[]
@@ -214,7 +280,7 @@ export function toCompareRequest(
 
     for (let i = 0; i < sides.length; i++) {
         const s = sides[i];
-        const sideName = s.label || `Side ${i + 1}`;
+        const sideName = buildComparisonSideLabel(s) || `Side ${i + 1}`;
         if (!Number.isFinite(s.startYear) || !Number.isFinite(s.endYear)) {
             return {error: `${sideName}: Please provide valid start and end years.`};
         }
@@ -235,15 +301,20 @@ export function toCompareRequest(
             years: [Number(s.startYear), Number(s.endYear)],
         };
 
-        if (s.label.trim()) {
-            sideObj.label = s.label.trim();
-        } else {
-            sideObj.label = index === 0 ? "Baseline" : `Side ${index + 1}`;
-        }
+        sideObj.label = buildComparisonSideLabel(s) || (index === 0 ? "Baseline" : `Side ${index + 1}`);
 
         if (s.governorate) {
             sideObj.governorate = s.governorate;
         }
+
+        sideObj.geography_type = s.geographyType || "governorate";
+        const geographyCode = s.geographyCode === "__all__"
+            ? ""
+            : s.geographyCode.trim() ||
+                (s.source === "historical" && sideObj.geography_type === "governorate"
+                    ? s.governorate || global.governorate
+                    : "");
+        sideObj.geography_code = geographyCode;
 
         if (s.month !== "") {
             sideObj.month = s.month === "all" ? "all" : Number(s.month);
@@ -251,15 +322,17 @@ export function toCompareRequest(
 
         if (s.source === "future") {
             sideObj.scenario = s.scenario;
+            sideObj.temporal_resolution = s.temporalResolution;
+            if (s.day) sideObj.day = Number(s.day);
+            if (s.hour) sideObj.hour = Number(s.hour);
         }
-
-        // Note: model_name, data_source, and data_mode are omitted as requested!
         return sideObj;
     });
 
     const req: CompareRequest = {
         variable: global.variable,
         month: globalMonth,
+        aggregation: global.aggregation,
         sides: payloadSides,
     };
 
@@ -363,9 +436,16 @@ export interface EnhancedComparisonRow {
     color: string;
     source: CompareSource;
     governorate: string;
+    geographyType: string;
     years: string;
     month: string;
-    average: number;
+    scenario: string;
+    model: string;
+    ensembleMember: string;
+    temporalResolution: string;
+    aggregation: string;
+    dataDetails: string;
+    average: number | null;
     averageFormatted: string;
     count: number;
     minFormatted: string;
@@ -389,7 +469,7 @@ export function toEnhancedComparisonRows(data: CompareResponse): EnhancedCompari
         const isBaseline = i === data.baseline_index;
         const color = SIDE_COLORS[i % SIDE_COLORS.length];
 
-        const gov = side.governorate?.name_en || side.governorate?.name_ar || side.governorate?.code || "—";
+        const gov = side.geography?.name_en || side.governorate?.name_en || side.geography_code || side.governorate?.code || "All locations";
         const years = `${side.start_year}–${side.end_year}`;
         const monthStr =
             side.month === "all" || side.month == null
@@ -409,8 +489,19 @@ export function toEnhancedComparisonRows(data: CompareResponse): EnhancedCompari
             color,
             source: side.source,
             governorate: gov,
+            geographyType: side.geography?.type || side.geography_type || "governorate",
             years,
             month: monthStr,
+            scenario: side.source === "future"
+                ? (side.scenario_family ? `${side.scenario_family} / ${side.scenario || ""}` : side.scenario || "—")
+                : "—",
+            model: side.source === "future" ? side.model_name || "All models" : "—",
+            ensembleMember: side.source === "future" ? side.ensemble_member || "All members" : "—",
+            temporalResolution: side.temporal_resolution || "monthly",
+            aggregation: side.aggregation === "annual_total" ? "Mean annual total" : "Average value",
+            dataDetails: [side.data_source, side.data_mode, side.data_quality, side.method]
+                .filter((value): value is string => Boolean(value))
+                .join(" · ") || "All matching sources",
             average: side.average,
             averageFormatted: withUnit(side.average, unit),
             count: side.count,
@@ -440,8 +531,9 @@ export function buildComparisonSummary(data: CompareResponse): string {
     const parts: string[] = [];
     const metricName = data.variable.name_en || data.variable.code;
 
+    const measure = data.aggregation === "annual_total" ? "mean annual total" : "average";
     parts.push(
-        `Baseline (${base.label}): Average ${metricName.toLowerCase()} is ${withUnit(base.average, unit)} (${base.start_year}–${base.end_year}).`
+        `Baseline (${base.label}): ${measure} ${metricName.toLowerCase()} is ${withUnit(base.average, unit)} (${base.start_year}–${base.end_year}).`
     );
 
     otherSides.forEach((other) => {
@@ -453,7 +545,7 @@ export function buildComparisonSummary(data: CompareResponse): string {
 
         const dir = vb.difference >= 0 ? "higher" : "lower";
         const diffAbs = withUnit(Math.abs(vb.difference), unit);
-        let statement = `${other.label} averages ${withUnit(other.average, unit)}, which is ${diffAbs} ${dir} than baseline`;
+        let statement = `${other.label} has a ${measure} of ${withUnit(other.average, unit)}, which is ${diffAbs} ${dir} than baseline`;
 
         if (data.percentage_change_available && vb.percentage_change != null) {
             const pctDir = vb.percentage_change >= 0 ? "increase" : "decrease";
@@ -483,16 +575,30 @@ export function downloadComparisonCsv(data: CompareResponse) {
         ["Variable Name (EN)", data.variable.name_en],
         ["Unit", unit],
         ["Global Month", String(data.month)],
+        ["Aggregation", data.aggregation || "average"],
         [],
         [
             "Side Index",
             "Role",
             "Label",
             "Source",
-            "Governorate",
+            "Data Source",
+            "Data Mode",
+            "Data Quality",
+            "Method",
+            "Geography Type",
+            "Location",
             "Start Year",
             "End Year",
             "Month",
+            "Scenario Family",
+            "Scenario",
+            "Model",
+            "Ensemble Member",
+            "Temporal Resolution",
+            "Aggregation",
+            "Day",
+            "Hour",
             `Average (${unit})`,
             "Count",
             `Min (${unit})`,
@@ -507,10 +613,23 @@ export function downloadComparisonCsv(data: CompareResponse) {
             i === data.baseline_index ? "Baseline" : "Comparison",
             side.label,
             side.source,
-            side.governorate?.name_en || side.governorate?.code || "",
+            side.data_source || "",
+            side.data_mode || "",
+            side.data_quality || "",
+            side.method || "",
+            side.geography_type || side.geography?.type || "governorate",
+            side.geography?.name_en || side.governorate?.name_en || side.geography_code || side.governorate?.code || "All locations",
             String(side.start_year),
             String(side.end_year),
             String(side.month),
+            side.scenario_family || "",
+            side.scenario || "",
+            side.model_name || "All models",
+            side.ensemble_member || "All members",
+            side.temporal_resolution || "monthly",
+            side.aggregation || data.aggregation || "average",
+            side.day != null ? String(side.day) : "",
+            side.hour != null ? String(side.hour) : "",
             side.average != null ? String(side.average) : "",
             String(side.count ?? ""),
             side.minimum != null ? String(side.minimum) : "",

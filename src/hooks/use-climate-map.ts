@@ -1,7 +1,8 @@
 import {useMemo} from "react";
-import {keepPreviousData, useQuery} from "@tanstack/react-query";
+import {useQuery} from "@tanstack/react-query";
 import {
     getFutureClimateMap,
+    getClimateMapFilters,
     getFutureHeatDaysMap,
     getFutureScenarios,
     getGovernorates,
@@ -9,8 +10,9 @@ import {
     getLatestProtectedAreaClimateMap,
     getProtectedAreas,
 } from "@/lib/api";
+import type {ClimateMapCascadeParams} from "@/lib/api";
 import {
-    type CoordsLookup, GovernorateShapes,
+    type CoordsLookup, type GovernorateShapes,
     type MapQuery,
     type RawPoint,
     toCoordsMap,
@@ -22,6 +24,7 @@ import {
 export const mapKeys = {
     shapes: ["geo", "governorate-shapes"] as const,
     scenarios: ["map", "future-scenarios"] as const,
+    cascade: (params: ClimateMapCascadeParams) => ["map", "climate-filters", params] as const,
     governorates: ["geo", "governorates"] as const,
     protectedAreas: ["geo", "protected-areas"] as const,
     points: (q: MapQuery | null) => ["map", "points", q] as const,
@@ -32,6 +35,18 @@ export function useFutureScenarios() {
         queryKey: mapKeys.scenarios,
         queryFn: ({signal}) => getFutureScenarios(signal),
         staleTime: Infinity,
+    });
+}
+
+export function useClimateMapFilters(
+    params: ClimateMapCascadeParams,
+    enabled: boolean
+) {
+    return useQuery({
+        queryKey: mapKeys.cascade(params),
+        queryFn: ({signal}) => getClimateMapFilters(params, signal),
+        enabled,
+        staleTime: 0,
     });
 }
 
@@ -80,7 +95,6 @@ export function useMapPoints(query: MapQuery | null) {
         queryKey: mapKeys.points(query),
         queryFn: ({signal}) => query ? fetchMapPoints(query, signal) : [],
         enabled: query !== null,
-        placeholderData: keepPreviousData,
     });
 }
 

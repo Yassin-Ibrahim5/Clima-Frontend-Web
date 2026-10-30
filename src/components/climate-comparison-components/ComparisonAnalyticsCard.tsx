@@ -77,7 +77,7 @@ export function ComparisonAnalyticsCard({
                                         />
                                         <span>{s.label}</span>
                                         <span className="text-gray-500 text-[11px]">
-                                            ({s.ensemble?.model_count} models, mean {s.ensemble?.mean?.toFixed(2)})
+                                            ({s.ensemble?.model_count} models, {s.aggregation.toLowerCase()} {s.ensemble?.mean?.toFixed(2)})
                                         </span>
                                     </div>
                                     <span className="text-gray-400 group-open:rotate-180 transition-transform">▾</span>
@@ -87,7 +87,7 @@ export function ComparisonAnalyticsCard({
                                         <thead>
                                             <tr className="border-b border-gray-100 text-gray-500">
                                                 <th className="py-1">Climate Model</th>
-                                                <th className="py-1">Average</th>
+                                                <th className="py-1">{s.aggregation}</th>
                                                 <th className="py-1 text-right">Records</th>
                                             </tr>
                                         </thead>
