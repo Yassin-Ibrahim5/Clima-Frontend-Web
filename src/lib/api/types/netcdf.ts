@@ -21,8 +21,8 @@ export interface ImportNetcdfOptions {
     dry_run?: boolean;
     /** Auto-detected from scenario/year when omitted. */
     target?: "historical" | "future";
-    /** Default "monthly" ("daily" is future only). */
-    resolution?: "monthly" | "daily";
+    /** Omit to detect from the time axis: hourly for future subdaily, daily for future daily, monthly otherwise. */
+    resolution?: "monthly" | "daily" | "hourly";
     /** Filter by `ClimateVariable.code`. */
     variables?: string[];
     /** File variable name → DB code, e.g. { t2m: "TMP" }. */
@@ -47,6 +47,21 @@ export interface ImportNetcdfOptions {
     method?: string;
     /** Default "raw". */
     data_quality?: string;
+    /** Include every planned observation in a dry-run response for row review. */
+    include_rows?: boolean;
+    /** User-reviewed observation rows to save instead of regenerating from the file. */
+    rows?: ImportNetcdfDraftRow[];
+    /** Compact edits applied to generated preview row IDs. */
+    row_edits?: ImportNetcdfRowEdit[];
+    /** Generated preview row IDs excluded from import. */
+    deleted_row_ids?: number[];
+}
+
+export type ImportNetcdfDraftRow = Record<string, string | number | null>;
+export interface ImportNetcdfRowEdit {
+    id: number;
+    variable: string;
+    changes: Partial<Record<"year" | "month" | "day" | "hour" | "value", number | null>>;
 }
 
 export type ImportNetcdfRequest = ImportNetcdfTarget & ImportNetcdfOptions;
@@ -63,6 +78,7 @@ export interface ImportNetcdfVariableResult {
 export interface ImportNetcdfFileResult {
     filename: string;
     status: string;
+    error?: string;
     target: "historical" | "future";
     resolution: string;
     time_kind: string;
@@ -80,6 +96,8 @@ export interface ImportNetcdfFileResult {
     };
     warnings: string[];
     rows_processed: number;
+    preview_rows?: ImportNetcdfDraftRow[];
+    preview_row_count?: number;
     incomplete_periods_dropped: number;
     /** Shape not documented. */
     governorates_without_data: Record<string, unknown>;
