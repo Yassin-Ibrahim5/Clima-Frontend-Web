@@ -23,7 +23,7 @@ import {
     type GovernorateShapes,
     type MapPoint,
 } from "@/lib/mappers/climate-map";
-import { EgyptMask, LockToEgypt } from "./EgyptBounds";
+import { EgyptMask, LockToEgypt } from "../shared-components/EgyptBounds";
 
 const EGYPT_CENTER: LatLngTuple = [26.8, 30.0];
 
