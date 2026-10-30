@@ -5,7 +5,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 
 type RoleGateProps = {
     children: React.ReactNode;
-    allow: "upload" | "manage_users";
+    allow: "signed_in" | "upload" | "manage_users";
 };
 
 export function RoleGate({ children, allow }: RoleGateProps) {
@@ -27,7 +27,8 @@ export function RoleGate({ children, allow }: RoleGateProps) {
         );
     }
 
-    const hasAccess = allow === "upload" ? user.can_upload : user.can_manage_users;
+    const hasAccess = allow === "signed_in"
+        || (allow === "upload" ? user.can_upload : user.can_manage_users);
     if (!hasAccess) {
         return (
             <main className="mx-auto max-w-lg px-6 py-20 text-center">

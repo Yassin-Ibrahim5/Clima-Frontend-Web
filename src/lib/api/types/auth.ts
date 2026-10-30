@@ -17,7 +17,7 @@ export interface ManagedUser {
     first_name: string;
     last_name: string;
     email: string;
-    role: "admin" | "staff";
+    role: "super_admin" | "admin" | "staff";
     is_active: boolean;
     date_joined: string;
 }
@@ -42,5 +42,52 @@ export interface CreateUserRequest {
     last_name: string;
     email: string;
     password: string;
-    role: "admin" | "staff";
+    role: "super_admin" | "admin" | "staff";
+}
+
+export interface ChangePasswordRequest {
+    current_password: string;
+    new_password: string;
+    confirm_password: string;
+}
+
+export interface UploadHistoryEntry {
+    id: number;
+    uploader_username: string;
+    uploader_name: string;
+    uploader_role: "super_admin" | "admin" | "staff" | "unknown";
+    upload_type: "climate_netcdf" | "risk_geotiff";
+    original_filename: string;
+    stored_filename: string;
+    reference_id: number | null;
+    is_replacement: boolean;
+    rows_imported: number;
+    imported_at: string | null;
+}
+
+export interface UploadHistoryResponse {
+    total: number;
+    page: number;
+    page_size: number;
+    pages: number;
+    results: UploadHistoryEntry[];
+}
+
+export interface UploadHistoryRowsResponse {
+    upload: {
+        id: number;
+        upload_type: "climate_netcdf" | "risk_geotiff";
+        original_filename: string;
+        uploader_username: string;
+        uploader_name: string;
+        rows_imported: number;
+        imported_at: string | null;
+        is_replacement: boolean;
+    };
+    columns: Array<{ key: string; label: string }>;
+    total: number;
+    page: number;
+    page_size: number;
+    pages: number;
+    results: Array<{ row_number: number; [key: string]: string | number | null }>;
 }

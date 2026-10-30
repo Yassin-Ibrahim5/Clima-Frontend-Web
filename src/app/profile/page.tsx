@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { PageHeader } from "@/components/shared-components/PageHeader";
+import { changePassword } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/client";
 
 const ROLE_LABELS = {
     super_admin: "Super Admin",
@@ -12,6 +16,36 @@ const ROLE_LABELS = {
 
 export default function ProfilePage() {
     const { data: user, isPending, isError } = useCurrentUser();
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [passwordError, setPasswordError] = useState<string | null>(null);
+    const changePasswordMutation = useMutation({
+        mutationFn: changePassword,
+        onSuccess: () => {
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            setPasswordError(null);
+        },
+        onError: (error) => {
+            setPasswordError(error instanceof ApiError ? error.message : "Could not change your password.");
+        },
+    });
+
+    function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setPasswordError(null);
+        if (newPassword !== confirmPassword) {
+            setPasswordError("The new passwords do not match.");
+            return;
+        }
+        changePasswordMutation.mutate({
+            current_password: currentPassword,
+            new_password: newPassword,
+            confirm_password: confirmPassword,
+        });
+    }
 
     if (isPending) {
         return <main className="mx-auto max-w-4xl px-4 py-16 text-gray-600">Loading profile…</main>;
@@ -65,6 +99,32 @@ export default function ProfilePage() {
                         <dd className="mt-1 text-gray-900">{new Date(user.date_joined).toISOString().slice(0, 10)}</dd>
                     </div>
                 </dl>
+            </section>
+
+            <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+                <h2 className="text-xl font-semibold text-gray-950">Change password</h2>
+                <p className="mt-1 text-sm text-gray-600">Enter your current password and choose a new one.</p>
+                <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={handlePasswordChange}>
+                    <label className="block space-y-2 text-sm font-medium text-gray-800 sm:col-span-2">
+                        Current password
+                        <input autoComplete="current-password" className="h-10 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
+                    </label>
+                    <label className="block space-y-2 text-sm font-medium text-gray-800">
+                        New password
+                        <input autoComplete="new-password" className="h-10 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" minLength={8} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
+                    </label>
+                    <label className="block space-y-2 text-sm font-medium text-gray-800">
+                        Confirm new password
+                        <input autoComplete="new-password" className="h-10 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} />
+                    </label>
+                    {passwordError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">{passwordError}</p>}
+                    {changePasswordMutation.isSuccess && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:col-span-2">Password changed successfully.</p>}
+                    <div className="sm:col-span-2">
+                        <button className="h-10 rounded-xl bg-emerald-800 px-5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60" disabled={changePasswordMutation.isPending} type="submit">
+                            {changePasswordMutation.isPending ? "Updating…" : "Update password"}
+                        </button>
+                    </div>
+                </form>
             </section>
         </main>
     );

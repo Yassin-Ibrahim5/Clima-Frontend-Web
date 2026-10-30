@@ -7,6 +7,12 @@ import { createUser, getUsers, updateUserStatus } from "@/lib/api/auth";
 import { RoleGate } from "@/components/shared-components/role-gate";
 import { PageHeader } from "@/components/shared-components/PageHeader";
 
+const ROLE_LABELS = {
+    super_admin: "Super Admin",
+    admin: "Admin",
+    staff: "Staff",
+} as const;
+
 function AdminUsersContent() {
     const queryClient = useQueryClient();
     const [username, setUsername] = useState("");
@@ -14,7 +20,7 @@ function AdminUsersContent() {
     const [lastName, setLastName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [role, setRole] = useState<"admin" | "staff">("admin");
+    const [role, setRole] = useState<"super_admin" | "admin" | "staff">("admin");
     const [formError, setFormError] = useState<string | null>(null);
     const usersQuery = useQuery({
         queryKey: ["auth", "users"],
@@ -67,11 +73,12 @@ function AdminUsersContent() {
             <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                 <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
                     <h2 className="text-lg font-semibold text-gray-950">Create an account</h2>
-                    <p className="mt-1 text-sm leading-6 text-gray-600">Admins can upload data. Staff accounts have read-only access.</p>
+                    <p className="mt-1 text-sm leading-6 text-gray-600">Super admins can manage accounts. Admins can upload data, and staff accounts have read-only access.</p>
                     <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
                         <label className="block space-y-2 text-sm font-medium text-gray-800">
                             Role
-                            <select className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" onChange={(event) => setRole(event.target.value as "admin" | "staff")} value={role}>
+                            <select className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" onChange={(event) => setRole(event.target.value as "super_admin" | "admin" | "staff")} value={role}>
+                                <option value="super_admin">Super Admin</option>
                                 <option value="admin">Admin</option>
                                 <option value="staff">Staff</option>
                             </select>
@@ -101,7 +108,7 @@ function AdminUsersContent() {
                         {formError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{formError}</p>}
                         {createUserMutation.isSuccess && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{createUserMutation.data.message}</p>}
                         <button className="h-10 w-full rounded-xl bg-emerald-800 px-4 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60" disabled={createUserMutation.isPending} type="submit">
-                            {createUserMutation.isPending ? "Creating…" : `Create ${role}`}
+                            {createUserMutation.isPending ? "Creating…" : `Create ${ROLE_LABELS[role]}`}
                         </button>
                     </form>
                 </section>
@@ -126,7 +133,7 @@ function AdminUsersContent() {
                                         <p className="mt-1 truncate text-sm text-gray-600">{user.username} · {user.email || "No email added"}</p>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-2">
-                                        <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold capitalize text-sky-800">{user.role}</span>
+                                        <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">{ROLE_LABELS[user.role]}</span>
                                         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${user.is_active ? "bg-emerald-50 text-emerald-800" : "bg-gray-100 text-gray-600"}`}>
                                             {user.is_active ? "Active" : "Inactive"}
                                         </span>

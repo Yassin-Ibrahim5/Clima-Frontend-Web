@@ -1,11 +1,14 @@
 import { get, patch, post } from "./client";
 import type {
     CreateUserRequest,
+    ChangePasswordRequest,
     LoginRequest,
     LoginResponse,
     LogoutResponse,
     ManagedUser,
     User,
+    UploadHistoryResponse,
+    UploadHistoryRowsResponse,
 } from "./types";
 
 export const getCsrfCookie = () => get<{ csrfToken: string }>("/auth/csrf/");
@@ -26,3 +29,12 @@ export const createUser = (body: CreateUserRequest) =>
 
 export const updateUserStatus = (id: number, is_active: boolean) =>
     patch<{ message: string; user: User }>(`/auth/users/${id}/`, { is_active });
+
+export const changePassword = (body: ChangePasswordRequest) =>
+    post<{ message: string }>("/auth/password/change/", body);
+
+export const getUploadHistory = (page = 1, signal?: AbortSignal) =>
+    get<UploadHistoryResponse>("/auth/uploads/", { page }, signal);
+
+export const getUploadHistoryRows = (uploadId: number, page = 1, signal?: AbortSignal) =>
+    get<UploadHistoryRowsResponse>(`/auth/uploads/${uploadId}/rows/`, { page }, signal);
