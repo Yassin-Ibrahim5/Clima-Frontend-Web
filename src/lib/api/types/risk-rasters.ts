@@ -194,3 +194,9 @@ export interface AvailableSubsectorYearsResponse {
   ok: boolean;
   years: number[];
 }
+
+export interface AvailableRiskScenariosResponse {
+  ok: boolean;
+  year: number;
+  scenarios: string[];
+}
