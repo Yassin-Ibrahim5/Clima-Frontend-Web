@@ -10,6 +10,7 @@ import type {
   RiskUploadInput,
   RiskUploadResponse,
   AvailableSubsectorYearsResponse,
+  AvailableRiskScenariosResponse,
   rootSectorResponse,
   sectorChildrenResponse,
 } from "./types";
@@ -35,11 +36,64 @@ export const getAvailableYearInSubSector = (
     signal,
   );
 
+export interface AvailableRiskScenariosParams {
+  sector_id: number;
+  subsector_id: number;
+  year: number;
+}
+
+export const getAvailableRiskScenarios = (
+  params: AvailableRiskScenariosParams,
+  signal?: AbortSignal,
+) =>
+  get<AvailableRiskScenariosResponse>(
+    "/risk-rasters/scenarios/",
+    params,
+    signal,
+  );
+
+function parseRiskLayersResponse(body: string): RiskLayersResponse {
+  let normalizedNonFiniteNumbers = false;
+  const json = body.replace(
+    /"(?:\\.|[^"\\])*"|(?<![\w$.])(?:-Infinity|Infinity|NaN)(?![\w$])/g,
+    (token) => {
+      if (token.startsWith('"')) return token;
+      normalizedNonFiniteNumbers = true;
+      return "null";
+    },
+  );
+
+  if (normalizedNonFiniteNumbers) {
+    console.warn(
+      "Risk layers API returned non-standard numeric values; treating them as null.",
+    );
+  }
+
+  const response: unknown = JSON.parse(json);
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    !("layers" in response) ||
+    !Array.isArray(response.layers)
+  ) {
+    throw new Error("Risk layers API returned an invalid response.");
+  }
+
+  return response as RiskLayersResponse;
+}
+
 /** Active (published) layers by default. */
 export const getRiskLayers = (
   params?: RiskLayersParams,
   signal?: AbortSignal,
-) => get<RiskLayersResponse>("/risk-rasters/layers/", params, signal);
+) =>
+  api
+    .get<string>("/risk-rasters/layers/", {
+      params,
+      signal,
+      responseType: "text",
+    })
+    .then((response) => parseRiskLayersResponse(response.data));
 
 export const getRiskLayer = (layerId: number, signal?: AbortSignal) =>
   get<RiskLayerDetailResponse>(

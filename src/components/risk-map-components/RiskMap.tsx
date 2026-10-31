@@ -20,6 +20,7 @@ import {MapLegend} from "@/components/shared-components/MapLegend";
 import {ErrorNotice} from "@/components/shared-components/QueryStatus";
 import {
     getAvailableYearInSubSector,
+    getAvailableRiskScenarios,
     getRiskLayers,
     getRootSectors,
     ROOT_SECTORS_QUERY_KEY,
@@ -56,18 +57,84 @@ export default function RiskMap() {
 
     const yearsQuery = useQuery({
         queryKey: ["risk-map", "subsector-years", selectedSector?.apiId],
-        queryFn: ({signal}) => {
+        queryFn: async ({signal}) => {
             if (selectedSector?.apiId === undefined) {
                 throw new Error("Select a sub-sector before loading available years.");
             }
-            return getAvailableYearInSubSector(selectedSector.apiId, signal);
+            const response = await getAvailableYearInSubSector(
+                selectedSector.apiId,
+                signal,
+            );
+            if (!Array.isArray(response?.years)) {
+                throw new Error(
+                    "Available years response is missing a years array.",
+                );
+            }
+            return response;
         },
         enabled: selectedSector?.apiId !== undefined,
         staleTime: Infinity,
     });
 
+    const selectedYear = filters.year ? Number(filters.year) : undefined;
+    const isHistoricalYear =
+        selectedYear !== undefined && selectedYear < HISTORICAL_CUTOFF_YEAR;
+    const hasScenarioFilters =
+        selectedSector?.apiId !== undefined &&
+        selectedSector.rootApiId !== undefined &&
+        selectedSector.apiId !== selectedSector.rootApiId &&
+        selectedYear !== undefined &&
+        !isHistoricalYear;
+    const scenariosQuery = useQuery({
+        queryKey: [
+            "risk-map",
+            "available-scenarios",
+            selectedSector?.rootApiId ?? selectedSector?.apiId,
+            selectedSector?.apiId,
+            selectedYear,
+        ],
+        queryFn: async ({signal}) => {
+            const sectorId = selectedSector?.rootApiId;
+            const subsectorId = selectedSector?.apiId;
+            if (
+                sectorId === undefined ||
+                subsectorId === undefined ||
+                subsectorId === sectorId ||
+                selectedYear === undefined ||
+                isHistoricalYear
+            ) {
+                throw new Error(
+                    "Select a subsector and year before loading available scenarios.",
+                );
+            }
+
+            const response = await getAvailableRiskScenarios(
+                {
+                    sector_id: sectorId,
+                    subsector_id: subsectorId,
+                    year: selectedYear,
+                },
+                signal,
+            );
+            if (!Array.isArray(response?.scenarios)) {
+                throw new Error(
+                    "Available scenarios response is missing a scenarios array.",
+                );
+            }
+            return response;
+        },
+        enabled: hasScenarioFilters,
+        staleTime: Infinity,
+    });
+
     const layersMutation = useMutation({
-        mutationFn: (params: RiskLayersParams) => getRiskLayers(params),
+        mutationFn: async (params: RiskLayersParams) => {
+            const response = await getRiskLayers(params);
+            if (!Array.isArray(response?.layers)) {
+                throw new Error("Risk layers response is missing a layers array.");
+            }
+            return response;
+        },
     });
     const [submitError, setSubmitError] = useState<string | null>(null);
     const sectors =
@@ -85,11 +152,31 @@ export default function RiskMap() {
                 rootApiId: sector.id,
             }))
             : SECTORS;
-    const selectedYear = filters.year ? Number(filters.year) : undefined;
-    const isHistoricalYear =
-        selectedYear !== undefined && selectedYear < HISTORICAL_CUTOFF_YEAR;
+    const scenarioOptions = [
+        ...new Set(scenariosQuery.data?.scenarios ?? []),
+    ]
+        .sort((a, b) => a.localeCompare(b))
+        .map((scenario) => ({value: scenario, label: scenario}));
     const filterConfigs = FILTERS.flatMap((filter) => {
         if (filter.id === "scenario" && isHistoricalYear) return [];
+        if (filter.id === "scenario") {
+            return [
+                {
+                    ...filter,
+                    label: scenariosQuery.isFetching
+                        ? "Scenario (loading...)"
+                        : scenariosQuery.isSuccess && scenarioOptions.length === 0
+                            ? "No scenarios available"
+                            : filter.label,
+                    disabled:
+                        !hasScenarioFilters ||
+                        scenariosQuery.isFetching ||
+                        scenariosQuery.isError ||
+                        (scenariosQuery.isSuccess && scenarioOptions.length === 0),
+                    options: scenarioOptions,
+                },
+            ];
+        }
         if (filter.id !== "year") return [filter];
 
         return [
@@ -203,6 +290,14 @@ export default function RiskMap() {
                     }}
                 />
             )}
+            {scenariosQuery.isError && !isHistoricalYear && (
+                <ErrorNotice
+                    error={scenariosQuery.error}
+                    onRetry={() => {
+                        void scenariosQuery.refetch();
+                    }}
+                />
+            )}
             {submitError && (
                 <p className="mt-4 text-sm text-red-800" role="alert">
                     {submitError}
@@ -283,7 +378,11 @@ export default function RiskMap() {
                             setSelectedSector(sector);
                             setSubmitError(null);
                             layersMutation.reset();
-                            setFilters((previous) => ({...previous, year: ""}));
+                            setFilters((previous) => ({
+                                ...previous,
+                                year: "",
+                                scenario: "",
+                            }));
                         }}
                         filters={filterConfigs}
                         values={filters}
