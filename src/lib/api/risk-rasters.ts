@@ -11,6 +11,7 @@ import type {
   RiskUploadResponse,
   AvailableSubsectorYearsResponse,
   AvailableRiskScenariosResponse,
+  RiskGovernorateSummariesResponse,
   rootSectorResponse,
   sectorChildrenResponse,
 } from "./types";
@@ -143,3 +144,13 @@ export const replaceRiskLayerFile = (layerId: number, file: File) => {
     form,
   );
 };
+
+export const getRiskGovernorateSummaries = (
+  layerId: number,
+  signal?: AbortSignal,
+) =>
+  get<RiskGovernorateSummariesResponse>(
+    `/risk-rasters/layer/${layerId}/governorate-summaries/`,
+    undefined,
+    signal,
+  );
