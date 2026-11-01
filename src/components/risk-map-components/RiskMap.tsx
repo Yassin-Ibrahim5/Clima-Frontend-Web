@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import type {RiskLayersParams} from "@/lib/api";
 import {PageHeader} from "@/components/shared-components/PageHeader";
 import {ActionButton} from "@/components/shared-components/ActionButton";
+import { GovernorateRiskOverview } from "@/components/risk-map-components/GovernorateRiskOverview";
 import {Download} from "lucide-react";
 import {FiltersPanel} from "@/components/risk-map-components/FiltersPanel";
 import {MapLegend} from "@/components/shared-components/MapLegend";
@@ -24,6 +25,7 @@ import {
     getRiskLayers,
     getRootSectors,
     ROOT_SECTORS_QUERY_KEY,
+    getRiskGovernorateSummaries,
 } from "@/lib/api/risk-rasters";
 
 const RiskLeafletMap = dynamic(
@@ -257,6 +259,22 @@ export default function RiskMap() {
 
     const displayedLayers = layersMutation.data?.layers ?? [];
     const displayedLayer = displayedLayers[displayedLayers.length - 1];
+    const summariesQuery = useQuery({
+  queryKey: [
+    "risk-map",
+    "governorate-summaries",
+    displayedLayer?.id,
+  ],
+  queryFn: ({ signal }) =>
+    getRiskGovernorateSummaries(displayedLayer!.id, signal),
+  enabled: !!displayedLayer?.id,
+  staleTime: 5 * 60 * 1000,
+  
+});
+console.log("Governorates:", summariesQuery.data?.count);
+console.log("Results:", summariesQuery.data?.results);
+console.log("Loading:", summariesQuery.isLoading);
+console.log("Error:", summariesQuery.error);
 
     return (
         <main
@@ -364,7 +382,26 @@ export default function RiskMap() {
                             are missing.
                         </p>
                     )}
+
+                    {displayedLayer && (
+    <>
+        {summariesQuery.isLoading && (
+            <p className="mt-8 text-sm text-gray-500">
+                Loading governorate statistics...
+            </p>
+        )}
+
+        {summariesQuery.isError && (
+            <ErrorNotice error={summariesQuery.error} />
+        )}
+
+        {summariesQuery.data && (
+            <GovernorateRiskOverview data={summariesQuery.data} />
+        )}
+    </>
+)}
                 </section>
+
                 <aside className="grid min-w-0 gap-5 md:grid-cols-1 md:items-start xl:w-[22rem] xl:shrink-0">
                     {isHistoricalYear && (
                         <p className="rounded-xl border border-gray-500 bg-gray-50 px-4 py-3 text-sm text-gray-800">
@@ -400,3 +437,4 @@ export default function RiskMap() {
         </main>
     );
 }
+

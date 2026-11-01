@@ -200,3 +200,37 @@ export interface AvailableRiskScenariosResponse {
   year: number;
   scenarios: string[];
 }
+export interface RiskClassDistribution {
+  min: number;
+  max: number;
+  class: number;
+  color: string;
+  count: number;
+  percent: number;
+  label_ar: string;
+  label_en: string;
+}
+
+export interface RiskGovernorateSummary {
+  governorate_code: string;
+  governorate_name_en: string;
+  governorate_name_ar: string;
+  pixel_count: number;
+  min_value: number | null;
+  max_value: number | null;
+  mean_value: number | null;
+  median_value: number | null;
+  std_value: number | null;
+  risk_class: number | null;
+  risk_label_en: string;
+  risk_label_ar: string;
+  risk_color: string;
+  class_distribution: RiskClassDistribution[];
+}
+
+export interface RiskGovernorateSummariesResponse {
+  layer_id: number;
+  count: number;
+  cached: boolean;
+  results: RiskGovernorateSummary[];
+}
