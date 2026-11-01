@@ -6,6 +6,7 @@ import {AlertsPanel} from "@/components/dashboard-components/AlertsPanel";
 import {MonthlyDataGrid} from "@/components/dashboard-components/MonthlyDataGrid";
 import {OutlierTable} from "@/components/dashboard-components/OutlierTable";
 import {PeriodRange} from "@/components/climate-profile-components/PeriodRange";
+import {PanelCard} from "@/components/shared-components/ChartCard";
 import {FilterBar, type FilterConfig} from "@/components/shared-components/FilterBar";
 import {CardsSkeleton, ErrorNotice} from "@/components/shared-components/QueryStatus";
 import {useFutureScenarios} from "@/hooks/use-climate-map";
@@ -133,13 +134,52 @@ export default function OutlierExplorer() {
     );
 
     const setupError = reference.error ?? scenarios.error;
+    const hasOutliers = (result?.outliers.length ?? 0) > 0;
+    const hasRows = !!series.data && series.data.length > 0;
+
+    // One short line under the form: what was found, or why nothing is shown.
+    let status: string | null = null;
+    if (submitted && series.isSuccess && !hasRows) {
+        status =
+            "There is no monthly projection data for this governorate, climate metric, scenario and model. Try another combination.";
+    } else if (result && submitted && hasRows) {
+        const n = result.outliers.length;
+        status =
+            `${n} ${n === 1 ? "outlier" : "outliers"} found in ${result.series.length} months. ` +
+            `Compared with ${result.yearsUsed} projected years (${submitted.scenario}, ${submitted.model}).` +
+            (n > result.alerts.length ? ` Alerts show the ${result.alerts.length} largest.` : "");
+    }
 
     return (
-          <section className="mt-10 flex flex-col">
-              <h2 className="text-2xl font-medium leading-tight sm:text-3xl">Projected Outliers</h2>
-            <p className="mt-1 mb-7 text-base text-gray-700">
-            Find months that stand out from the usual pattern in a governorate&apos;s climate projections.
-            </p>
+        <section className="mt-9 flex flex-col gap-9">
+            <PanelCard
+                title="Projected Outliers"
+                description="Months that stand out from the usual pattern in a governorate's climate projections. Values are model projections, not forecasts of specific events."
+                contentClassName="pt-3"
+            >
+                <FilterBar
+                    className="mt-0"
+                    filters={filters}
+                    values={current}
+                    onChange={handleFilterChange}
+                    onSubmit={handleSubmit}
+                />
+
+                <PeriodRange
+                    className="mt-5"
+                    id="outlier-period"
+                    label="Projected Period"
+                    options={yearOptions}
+                    from={from}
+                    to={to}
+                    onChange={(part, value) =>
+                        setPickedPeriod((prev) => ({...prev, [part]: value ?? undefined}))
+                    }
+                />
+
+                {formError && <p className="mt-3 text-sm text-red-600">{formError}</p>}
+                {status && <p className="mt-4 text-sm leading-5 text-gray-700">{status}</p>}
+            </PanelCard>
 
             {setupError && (
                 <ErrorNotice
@@ -151,63 +191,18 @@ export default function OutlierExplorer() {
                 />
             )}
 
-            <FilterBar
-                filters={filters}
-                values={current}
-                onChange={handleFilterChange}
-                onSubmit={handleSubmit}
-            />
-
-            <div className="mt-6">
-                <PeriodRange
-                    id="outlier-period"
-                    label="Projected Period"
-                    options={yearOptions}
-                    from={from}
-                    to={to}
-                    onChange={(part, value) =>
-                        setPickedPeriod((prev) => ({...prev, [part]: value ?? undefined}))
-                    }
-                />
-                {formError && <p className="mt-2 text-sm text-red-600">{formError}</p>}
-            </div>
-
             {submitted && series.isError && (
-                <div className="mt-6">
-                    <ErrorNotice error={series.error} onRetry={() => void series.refetch()}/>
-                </div>
+                <ErrorNotice error={series.error} onRetry={() => void series.refetch()}/>
             )}
 
-            {submitted && series.isPending && !series.isError && (
-                <div className="mt-6">
-                    <CardsSkeleton/>
-                </div>
-            )}
+            {submitted && series.isPending && !series.isError && <CardsSkeleton/>}
 
-            {submitted && series.isSuccess && series.data.length === 0 && (
-                <p className="mt-8 text-sm text-gray-600">
-                    There is no monthly projection data for this governorate, climate metric, scenario and
-                    model. Try another combination.
-                </p>
-            )}
-
-            {result && submitted && series.data && series.data.length > 0 && (
-                <div className={cn("mt-8 flex flex-col gap-8 transition-opacity", series.isFetching && "opacity-60")}>
-                    <div className="flex max-w-3xl flex-col gap-3">
+            {result && submitted && hasRows && (
+                <div className={cn("flex flex-col gap-9 transition-opacity", series.isFetching && "opacity-60")}>
+                    <div className={cn("grid gap-7", hasOutliers && "lg:grid-cols-[768fr_384fr]")}>
+                        {hasOutliers && <OutlierTable outliers={result.outliers} unit={result.unit}/>}
                         <AlertsPanel alerts={result.alerts}/>
-                        <p className="text-xs leading-5 text-gray-600">
-                            {result.outliers.length} {result.outliers.length === 1 ? "outlier" : "outliers"} found
-                            in {result.series.length} months
-                            {result.outliers.length > result.alerts.length
-                                ? `. The list shows the ${result.alerts.length} largest, and the table below has all of them`
-                                : ""}
-                            . Compared with {result.yearsUsed} projected years ({submitted.scenario},{" "}
-                            {submitted.model}). These are model projections, not forecasts of specific events.
-                        </p>
                     </div>
-
-                    {result.outliers.length > 0 && <OutlierTable outliers={result.outliers} unit={result.unit}/>}
-
                     <MonthlyDataGrid series={result.series} outliers={result.outliers} unit={result.unit}/>
                 </div>
             )}
