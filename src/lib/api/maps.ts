@@ -6,6 +6,9 @@ import type {
     FutureClimateMapPoint,
     FutureHeatDaysParams,
     FutureHeatDaysPoint,
+    MarkazClimatePeriodParams,
+    MarkazClimatePeriodPoint,
+    MarkazFeatureCollection,
 } from "./types";
 
 export const getLatestClimateMap = (params: ClimateMapParams, signal?: AbortSignal) =>
@@ -26,3 +29,11 @@ export const getFutureHeatDaysMap = (
     params: FutureHeatDaysParams,
     signal?: AbortSignal
 ) => get<FutureHeatDaysPoint[]>("/future-heat-days-map/", params, signal);
+
+export const getMarkazClimatePeriodMap = (
+    params: MarkazClimatePeriodParams,
+    signal?: AbortSignal,
+) => get<MarkazClimatePeriodPoint[]>("/markaz-climate-period-map/", params, signal);
+
+export const getMarkazGeoJSON = (governorate: string, signal?: AbortSignal) =>
+    get<MarkazFeatureCollection>("/markaz/geojson/", {governorate}, signal);

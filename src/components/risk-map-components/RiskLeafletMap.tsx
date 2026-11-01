@@ -1,30 +1,51 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import {useEffect, useState} from "react";
-import {ImageOverlay, MapContainer, TileLayer, useMap} from "react-leaflet";
-import type {LatLngBoundsExpression, LatLngTuple} from "leaflet";
-import type {RiskLayerSummary} from "@/lib/api";
+import {useEffect, useMemo, useState} from "react";
+import {GeoJSON, ImageOverlay, MapContainer, Pane, TileLayer, Tooltip, useMap} from "react-leaflet";
+import type {LatLngBounds, LatLngTuple} from "leaflet";
+import {geoJSON as leafletGeoJSON} from "leaflet";
+import type {MarkazFeatureCollection, RiskLayerSummary} from "@/lib/api";
 import {EgyptMask, LockToEgypt} from "@/components/shared-components/EgyptBounds";
+import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
 
-const EGYPT_BOUNDS: LatLngBoundsExpression = [
-    [21.7, 24.5],
-    [31.8, 37.0],
-];
 const EGYPT_CENTER: LatLngTuple = [26.8, 30.8];
 
-function FitEgyptBounds() {
+function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
     const map = useMap();
 
     useEffect(() => {
-        map.fitBounds(EGYPT_BOUNDS, {padding: [12, 12]});
-    }, [map]);
+        if (!bounds.isValid()) return;
+        const limitBounds = bounds.pad(0.08);
+        const applyLimit = () => {
+            map.setMaxBounds(limitBounds);
+            map.setMinZoom(map.getBoundsZoom(limitBounds, false));
+        };
+        applyLimit();
+        map.fitBounds(bounds, {padding: [24, 24], maxZoom: 10});
+        map.on("resize", applyLimit);
+        return () => { map.off("resize", applyLimit); };
+    }, [map, bounds]);
 
     return null;
 }
 
-export function RiskLeafletMap({layers}: { layers: RiskLayerSummary[] }) {
+export function RiskLeafletMap({
+    layers,
+    markazShapes,
+}: {
+    layers: RiskLayerSummary[];
+    markazShapes?: MarkazFeatureCollection;
+}) {
     const [mountId, setMountId] = useState<number | null>(null);
+    const selectedBounds = useMemo(
+        () => markazShapes?.features.length ? leafletGeoJSON(markazShapes).getBounds() : undefined,
+        [markazShapes],
+    );
+    const outsideMask = useMemo(
+        () => markazShapes ? buildMarkazOutsideMask(markazShapes) : null,
+        [markazShapes],
+    );
 
     useEffect(() => {
         const id = Math.random();
@@ -48,9 +69,8 @@ export function RiskLeafletMap({layers}: { layers: RiskLayerSummary[] }) {
                 attribution="&copy; OpenStreetMap contributors"
                 maxZoom={19}
             />
-            <LockToEgypt/>
+            {selectedBounds?.isValid() ? <LockToSelectedGovernorate bounds={selectedBounds}/> : <LockToEgypt/>}
             <EgyptMask/>
-            <FitEgyptBounds/>
             {layers.map((layer) =>
                 layer.leaflet_bounds ? (
                     <ImageOverlay
@@ -62,6 +82,27 @@ export function RiskLeafletMap({layers}: { layers: RiskLayerSummary[] }) {
                     />
                 ) : null,
             )}
+            {outsideMask && (
+                <Pane name="selected-governorate-mask" style={{zIndex: 460}}>
+                    <GeoJSON data={outsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />
+                </Pane>
+            )}
+            {markazShapes?.features.length ? (
+                <Pane name="selected-markaz-boundaries" style={{zIndex: 465}}>
+                    {markazShapes.features.map((feature) => (
+                        <GeoJSON
+                            key={`markaz-outline-${feature.properties.code}`}
+                            data={feature}
+                            interactive
+                            style={{color: "#ffffff", weight: 1.25, fillOpacity: 0, fill: false}}
+                        >
+                            <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                                <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
+                            </Tooltip>
+                        </GeoJSON>
+                    ))}
+                </Pane>
+            ) : null}
         </MapContainer>
     );
 }

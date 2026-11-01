@@ -26,7 +26,7 @@ export function PeriodRange({id, label, from, to, options, onChange, className}:
                     id={`${id}From`}
                     label={`${label} start year`}
                     options={options}
-                    value={from}
+                    value={from ?? ""}
                     onValueChange={(_, v) => onChange("from", v)}
                     triggerClassName={yearTriggerClass}
                 />
@@ -35,7 +35,7 @@ export function PeriodRange({id, label, from, to, options, onChange, className}:
                     id={`${id}To`}
                     label={`${label} end year`}
                     options={options}
-                    value={to}
+                    value={to ?? ""}
                     onValueChange={(_, v) => onChange("to", v)}
                     triggerClassName={yearTriggerClass}
                 />

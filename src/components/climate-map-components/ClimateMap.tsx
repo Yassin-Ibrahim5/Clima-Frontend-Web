@@ -6,6 +6,7 @@ import {
     CircleMarker,
     GeoJSON,
     MapContainer,
+    Pane,
     TileLayer,
     Tooltip,
     useMap,
@@ -23,9 +24,28 @@ import {
     type GovernorateShapes,
     type MapPoint,
 } from "@/lib/mappers/climate-map";
+import type {MarkazClimatePeriodPoint, MarkazFeatureCollection} from "@/lib/api/types/maps";
 import { EgyptMask, LockToEgypt } from "../shared-components/EgyptBounds";
+import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
 
 const EGYPT_CENTER: LatLngTuple = [26.8, 30.0];
+
+function LockToMarkazArea({bounds}: {bounds?: LatLngBounds}) {
+    const map = useMap();
+    useEffect(() => {
+        if (!bounds?.isValid()) return;
+        const limitBounds = bounds.pad(0.08);
+        const applyLimit = () => {
+            map.setMaxBounds(limitBounds);
+            map.setMinZoom(map.getBoundsZoom(limitBounds, false));
+        };
+        applyLimit();
+        map.fitBounds(bounds, {padding: [28, 28], maxZoom: 10});
+        map.on("resize", applyLimit);
+        return () => { map.off("resize", applyLimit); };
+    }, [map, bounds]);
+    return null;
+}
 
 const BASEMAPS: Record<Basemap, { url: string; attribution: string; maxZoom: number }> = {
     osm: {
@@ -48,10 +68,12 @@ function FitToPoints({
                          points,
                          focusCode,
                          focusBounds,
+                         focusSignature,
                      }: {
     points: MapPoint[];
     focusCode?: string;
     focusBounds?: LatLngBounds;
+    focusSignature?: string;
 }) {
     const map = useMap();
     const signature = points.map((p) => `${p.geography}:${p.code}`).join("|");
@@ -78,7 +100,7 @@ function FitToPoints({
         // `points` / `focusBounds` are read via `signature` / `hasFocusBounds`
         // so the user's zoom isn't reset on every refetch.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [map, signature, focusCode, hasFocusBounds]);
+    }, [map, signature, focusCode, hasFocusBounds, focusSignature]);
 
     return null;
 }
@@ -92,9 +114,12 @@ interface ClimateMapProps {
     shapes?: GovernorateShapes;
     /** Governorate code to zoom to and outline. */
     focusCode?: string;
+    /** Markaz polygons and their period averages, used by the climate profile. */
+    markazShapes?: MarkazFeatureCollection;
+    markazValues?: MarkazClimatePeriodPoint[];
 }
 
-export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: ClimateMapProps) {
+export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, markazShapes, markazValues = [] }: ClimateMapProps) {
     // A fresh id every time this component (re)mounts. Used as the MapContainer `key`,
     // it gives Leaflet a brand-new DOM node, which avoids "Map container is being reused"
     // (React StrictMode, Fast Refresh, and Next keeping the old page alive on back-navigation).
@@ -129,6 +154,20 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
         () => (focusArea ? leafletGeoJSON(focusArea.feature).getBounds() : undefined),
         [focusArea]
     );
+    const markazBounds = useMemo(
+        () => markazShapes?.features.length ? leafletGeoJSON(markazShapes).getBounds() : undefined,
+        [markazShapes]
+    );
+    const markazByCode = useMemo(
+        () => new Map(markazValues.map((point) => [point.code, point])),
+        [markazValues]
+    );
+    const markazOutsideMask = useMemo(
+        () => markazShapes ? buildMarkazOutsideMask(markazShapes) : null,
+        [markazShapes]
+    );
+    const markazSignature = markazShapes?.features.map((feature) => feature.properties.code).join("|");
+    const hasMarkazBounds = !!markazBounds?.isValid();
 
     if (mountId === null) return null; // all hooks are above this line
 
@@ -151,9 +190,14 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
                     opacity={b === "satellite" && blended ? 0.55 : 1}
                 />
             ))}
-            <LockToEgypt />
+            {hasMarkazBounds ? <LockToMarkazArea bounds={markazBounds} /> : <LockToEgypt />}
             <EgyptMask />
-            <FitToPoints points={points} focusCode={focusCode} focusBounds={focusBounds} />
+            {markazOutsideMask && (
+                <Pane name="climate-selected-governorate-mask" style={{zIndex: 460}}>
+                    <GeoJSON data={markazOutsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />
+                </Pane>
+            )}
+            <FitToPoints points={points} focusCode={focusCode} focusBounds={hasMarkazBounds ? undefined : focusBounds} focusSignature={hasMarkazBounds ? markazSignature : undefined} />
 
             {/* Governorates without data: neutral grey */}
             {noData.map((f) => (
@@ -162,7 +206,7 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
                     data={f}
                     style={{ color: "#9CA3AF", weight: 1, fillColor: "#E5E7EB", fillOpacity: 0.35 }}
                 >
-                    <Tooltip sticky>
+                    <Tooltip sticky opacity={1} className="markaz-map-tooltip">
                         <strong>{f.properties.name_en}</strong>
                         <br />
                         No data
@@ -191,7 +235,7 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
                                 (e.propagatedFrom as Path | undefined)?.setStyle({ weight: baseWeight }),
                         }}
                     >
-                        <Tooltip sticky>
+                        <Tooltip sticky opacity={1} className="markaz-map-tooltip">
                             <strong>{point.name}</strong>
                             <br />
                             {point.value.toFixed(1)} {point.unit}
@@ -199,6 +243,34 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode }: Cl
                     </GeoJSON>
                 );
             })}
+
+            {/* Markaz polygons power district-level profile maps. */}
+            {markazShapes?.features.length ? <Pane name="climate-selected-markaz-polygons" style={{zIndex: 465}}>{markazShapes.features.map((feature) => {
+                const point = markazByCode.get(feature.properties.code);
+                const baseWeight = 1.1;
+                return (
+                    <GeoJSON
+                        key={`markaz-${feature.properties.code}-${point?.value ?? "no-data"}`}
+                        data={feature}
+                        style={{
+                            color: "#ffffff",
+                            weight: baseWeight,
+                            fillColor: point ? colorFor(point.value) : "#9CA3AF",
+                            fillOpacity: point ? 0.82 : 0.38,
+                        }}
+                        eventHandlers={{
+                            mouseover: (e) => (e.propagatedFrom as Path | undefined)?.setStyle({weight: 2.5}),
+                            mouseout: (e) => (e.propagatedFrom as Path | undefined)?.setStyle({weight: baseWeight}),
+                        }}
+                    >
+                        <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                            <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
+                            <br />
+                            {point ? `${point.value.toFixed(2)} ${point.unit}` : "No data for this period"}
+                        </Tooltip>
+                    </GeoJSON>
+                );
+            })}</Pane> : null}
 
             {/* Governorates we couldn't match to a boundary keep their circle */}
             {fallback.map((p) => (
