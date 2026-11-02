@@ -12,6 +12,7 @@ import type {
   AvailableSubsectorYearsResponse,
   AvailableRiskScenariosResponse,
   RiskGovernorateSummariesResponse,
+  RiskMarkazSummariesResponse,
   rootSectorResponse,
   sectorChildrenResponse,
 } from "./types";
@@ -152,5 +153,16 @@ export const getRiskGovernorateSummaries = (
   get<RiskGovernorateSummariesResponse>(
     `/risk-rasters/layer/${layerId}/governorate-summaries/`,
     undefined,
+    signal,
+  );
+
+export const getRiskMarkazSummaries = (
+  layerId: number,
+  governorate: string,
+  signal?: AbortSignal,
+) =>
+  get<RiskMarkazSummariesResponse>(
+    `/risk-rasters/layer/${layerId}/markaz-summaries/`,
+    {governorate},
     signal,
   );

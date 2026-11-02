@@ -5,7 +5,7 @@ import {useEffect, useMemo, useState} from "react";
 import {GeoJSON, ImageOverlay, MapContainer, Pane, TileLayer, Tooltip, useMap} from "react-leaflet";
 import type {LatLngBounds, LatLngTuple} from "leaflet";
 import {geoJSON as leafletGeoJSON} from "leaflet";
-import type {MarkazFeatureCollection, RiskLayerSummary} from "@/lib/api";
+import type {MarkazFeatureCollection, RiskLayerSummary, RiskMarkazSummary} from "@/lib/api";
 import {EgyptMask, LockToEgypt} from "@/components/shared-components/EgyptBounds";
 import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
 
@@ -33,9 +33,11 @@ function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
 export function RiskLeafletMap({
     layers,
     markazShapes,
+    markazRiskSummaries,
 }: {
     layers: RiskLayerSummary[];
     markazShapes?: MarkazFeatureCollection;
+    markazRiskSummaries?: RiskMarkazSummary[];
 }) {
     const [mountId, setMountId] = useState<number | null>(null);
     const selectedBounds = useMemo(
@@ -45,6 +47,10 @@ export function RiskLeafletMap({
     const outsideMask = useMemo(
         () => markazShapes ? buildMarkazOutsideMask(markazShapes) : null,
         [markazShapes],
+    );
+    const summaryByMarkaz = useMemo(
+        () => new Map((markazRiskSummaries ?? []).map((summary) => [summary.markaz_code, summary])),
+        [markazRiskSummaries],
     );
 
     useEffect(() => {
@@ -71,7 +77,7 @@ export function RiskLeafletMap({
             />
             {selectedBounds?.isValid() ? <LockToSelectedGovernorate bounds={selectedBounds}/> : <LockToEgypt/>}
             <EgyptMask/>
-            {layers.map((layer) =>
+            {markazRiskSummaries === undefined && layers.map((layer) =>
                 layer.leaflet_bounds ? (
                     <ImageOverlay
                         key={layer.id}
@@ -89,18 +95,33 @@ export function RiskLeafletMap({
             )}
             {markazShapes?.features.length ? (
                 <Pane name="selected-markaz-boundaries" style={{zIndex: 465}}>
-                    {markazShapes.features.map((feature) => (
-                        <GeoJSON
-                            key={`markaz-outline-${feature.properties.code}`}
-                            data={feature}
-                            interactive
-                            style={{color: "#ffffff", weight: 1.25, fillOpacity: 0, fill: false}}
-                        >
-                            <Tooltip sticky opacity={1} className="markaz-map-tooltip">
-                                <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
-                            </Tooltip>
-                        </GeoJSON>
-                    ))}
+                    {markazShapes.features.map((feature) => {
+                        const summary = summaryByMarkaz.get(feature.properties.code);
+                        const meanValue = summary?.mean_value;
+                        const hasValue = meanValue != null && Number.isFinite(meanValue);
+                        return (
+                            <GeoJSON
+                                key={`markaz-risk-${feature.properties.code}-${summary?.mean_value ?? "no-data"}`}
+                                data={feature}
+                                interactive
+                                style={{
+                                    color: "#ffffff",
+                                    weight: 1.25,
+                                    fillColor: hasValue && summary ? summary.risk_color : "#94a3b8",
+                                    fillOpacity: markazRiskSummaries === undefined ? 0.01 : 0.92,
+                                    fill: true,
+                                }}
+                            >
+                                <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                                    <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
+                                    <br />
+                                    {hasValue && summary && meanValue != null
+                                        ? <>{meanValue.toFixed(2)} · {summary.risk_label_en} · {summary.pixel_count} pixels</>
+                                        : "No raster data inside this Markaz"}
+                                </Tooltip>
+                            </GeoJSON>
+                        );
+                    })}
                 </Pane>
             ) : null}
         </MapContainer>

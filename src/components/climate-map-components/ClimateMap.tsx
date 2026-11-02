@@ -24,7 +24,7 @@ import {
     type GovernorateShapes,
     type MapPoint,
 } from "@/lib/mappers/climate-map";
-import type {MarkazClimatePeriodPoint, MarkazFeatureCollection} from "@/lib/api/types/maps";
+import type {MarkazFeatureCollection} from "@/lib/api/types/maps";
 import { EgyptMask, LockToEgypt } from "../shared-components/EgyptBounds";
 import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
 
@@ -114,12 +114,13 @@ interface ClimateMapProps {
     shapes?: GovernorateShapes;
     /** Governorate code to zoom to and outline. */
     focusCode?: string;
-    /** Markaz polygons and their period averages, used by the climate profile. */
+    /** Markaz polygons and the selected governorate-wide profile average. */
     markazShapes?: MarkazFeatureCollection;
-    markazValues?: MarkazClimatePeriodPoint[];
+    markazValue?: number | null;
+    markazUnit?: string;
 }
 
-export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, markazShapes, markazValues = [] }: ClimateMapProps) {
+export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, markazShapes, markazValue, markazUnit = "" }: ClimateMapProps) {
     // A fresh id every time this component (re)mounts. Used as the MapContainer `key`,
     // it gives Leaflet a brand-new DOM node, which avoids "Map container is being reused"
     // (React StrictMode, Fast Refresh, and Next keeping the old page alive on back-navigation).
@@ -157,10 +158,6 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
     const markazBounds = useMemo(
         () => markazShapes?.features.length ? leafletGeoJSON(markazShapes).getBounds() : undefined,
         [markazShapes]
-    );
-    const markazByCode = useMemo(
-        () => new Map(markazValues.map((point) => [point.code, point])),
-        [markazValues]
     );
     const markazOutsideMask = useMemo(
         () => markazShapes ? buildMarkazOutsideMask(markazShapes) : null,
@@ -244,19 +241,19 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
                 );
             })}
 
-            {/* Markaz polygons power district-level profile maps. */}
+            {/* Markaz boundaries display the selected governorate-wide profile value. */}
             {markazShapes?.features.length ? <Pane name="climate-selected-markaz-polygons" style={{zIndex: 465}}>{markazShapes.features.map((feature) => {
-                const point = markazByCode.get(feature.properties.code);
+                const value = markazValue != null && Number.isFinite(markazValue) ? markazValue : null;
                 const baseWeight = 1.1;
                 return (
                     <GeoJSON
-                        key={`markaz-${feature.properties.code}-${point?.value ?? "no-data"}`}
+                        key={`markaz-${feature.properties.code}-${value ?? "no-data"}`}
                         data={feature}
                         style={{
                             color: "#ffffff",
                             weight: baseWeight,
-                            fillColor: point ? colorFor(point.value) : "#9CA3AF",
-                            fillOpacity: point ? 0.82 : 0.38,
+                            fillColor: value !== null ? colorFor(value) : "#9CA3AF",
+                            fillOpacity: value !== null ? 0.82 : 0.38,
                         }}
                         eventHandlers={{
                             mouseover: (e) => (e.propagatedFrom as Path | undefined)?.setStyle({weight: 2.5}),
@@ -266,7 +263,9 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
                         <Tooltip sticky opacity={1} className="markaz-map-tooltip">
                             <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
                             <br />
-                            {point ? `${point.value.toFixed(2)} ${point.unit}` : "No data for this period"}
+                            {value !== null
+                                ? `Governorate average: ${value.toFixed(2)} ${markazUnit}`
+                                : "No governorate data for this period"}
                         </Tooltip>
                     </GeoJSON>
                 );

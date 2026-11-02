@@ -234,3 +234,24 @@ export interface RiskGovernorateSummariesResponse {
   cached: boolean;
   results: RiskGovernorateSummary[];
 }
+
+export interface RiskMarkazSummary {
+  markaz_code: string;
+  markaz_name_en: string;
+  markaz_name_ar: string;
+  governorate_code: string;
+  pixel_count: number;
+  mean_value: number | null;
+  risk_class: number | null;
+  risk_label_en: string;
+  risk_label_ar: string;
+  risk_color: string;
+}
+
+export interface RiskMarkazSummariesResponse {
+  layer_id: number;
+  governorate_code: string;
+  count: number;
+  cached: boolean;
+  results: RiskMarkazSummary[];
+}

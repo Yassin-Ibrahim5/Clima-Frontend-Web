@@ -17,7 +17,7 @@ import {TechnicalOverviewCard} from "@/components/climate-profile-components/Tec
 import {TemperatureLineChart} from "@/components/climate-profile-components/TemperatureLineChart";
 import {ProfileRiskMap} from "@/components/climate-profile-components/ProfileRiskMap";
 import {MapLegend} from "@/components/shared-components/MapLegend";
-import {downloadGovernorateProfile, type MarkazClimatePeriodParams, type ProfileParams} from "@/lib/api";
+import {downloadGovernorateProfile, type ProfileParams} from "@/lib/api";
 import {ANNUAL_SERIES, MONTHLY_SERIES} from "@/lib/climate-profile-data";
 import {useGovernorateProfile, useProfileReference} from "@/hooks/use-climate-profile";
 import {
@@ -38,8 +38,8 @@ import {
 } from "@/lib/mappers/profile";
 import {cn} from "@/lib/utils";
 import {useYearRanges} from "@/hooks/use-year-ranges";
-import {useMarkazClimatePeriod, useMarkazShapes} from "@/hooks/use-markaz-climate";
-import {buildMarkazScale} from "@/lib/mappers/markaz-map";
+import {useMarkazShapes} from "@/hooks/use-markaz-climate";
+import {buildScale} from "@/lib/mappers/climate-map";
 
 
 const PERIOD_SUBTITLE = "Referenced Period - Projected Period";
@@ -60,37 +60,26 @@ export default function ClimateProfile() {
         scenario: "",
     });
     const [periods, setPeriods] = useState<PeriodsState>(DEFAULT_PERIODS);
-    const [mapPeriod, setMapPeriod] = useState<"historical" | "future">("historical");
+    const [mapPeriod, setMapPeriod] = useState<"reference" | "projected">("reference");
     const [formError, setFormError] = useState<string | null>(null);
 
     // what was last submitted (what drives the request)
     const [submitted, setSubmitted] = useState<ProfileParams | null>(null);
     const profile = useGovernorateProfile(submitted);
+    const data = profile.data;
 
     const markazShapes = useMarkazShapes(submitted?.governorate ?? "");
-    const referenceMapParams = useMemo<MarkazClimatePeriodParams | null>(() => submitted?.variable && submitted.baseline_start != null && submitted.baseline_end != null ? ({
-        dataset: "historical",
-        variable: submitted.variable,
-        year_from: submitted.baseline_start,
-        year_to: submitted.baseline_end,
-        governorate: submitted.governorate,
-    }) : null, [submitted]);
-    const projectedMapParams = useMemo<MarkazClimatePeriodParams | null>(() => submitted?.variable && submitted.scenario && submitted.future_start != null && submitted.future_end != null ? ({
-        dataset: "future",
-        variable: submitted.variable,
-        year_from: submitted.future_start,
-        year_to: submitted.future_end,
-        governorate: submitted.governorate,
-        scenario: submitted.scenario,
-    }) : null, [submitted]);
-    const activeMapParams = mapPeriod === "historical" ? referenceMapParams : projectedMapParams;
-    const activeMarkaz = useMarkazClimatePeriod(activeMapParams);
-    const markazPoints = useMemo(() => activeMarkaz.data ?? [], [activeMarkaz.data]);
-    const markazScale = useMemo(() => buildMarkazScale(markazPoints), [markazPoints]);
-    const activePeriodLabel = mapPeriod === "historical" ? "Historical" : "Future projection";
-    const activeYearRange = mapPeriod === "historical"
-        ? `${referenceMapParams?.year_from ?? "—"}–${referenceMapParams?.year_to ?? "—"}`
-        : `${projectedMapParams?.year_from ?? "—"}–${projectedMapParams?.year_to ?? "—"}`;
+    const referenceValue = data?.selected_summary.baseline_value ?? null;
+    const projectedValue = data?.selected_summary.future_value ?? null;
+    const mapValue = mapPeriod === "reference" ? referenceValue : projectedValue;
+    const mapPeriodLabel = mapPeriod === "reference" ? "Reference" : "Projected";
+    const mapYearRange = mapPeriod === "reference"
+        ? `${data?.baseline_period.start ?? "—"}–${data?.baseline_period.end ?? "—"}`
+        : `${data?.future_period.start ?? "—"}–${data?.future_period.end ?? "—"}`;
+    const climateScale = useMemo(() => buildScale(
+        [referenceValue, projectedValue].filter((value): value is number => value != null && Number.isFinite(value)),
+        data?.variable.unit ?? "",
+    ), [data?.variable.unit, projectedValue, referenceValue]);
 
 
     useEffect(() => {
@@ -163,7 +152,6 @@ export default function ClimateProfile() {
         mutationFn: (params: ProfileParams) => downloadGovernorateProfile(params, "excel")
     });
 
-    const data = profile.data;
     const hasData = data != null && (data.records.historical_months > 0 || data.records.future_months > 0);
     const view = useMemo(
         () =>
@@ -237,40 +225,36 @@ export default function ClimateProfile() {
             {showSkeleton && <CardsSkeleton/>}
 
             {data && view && (
-                <div
-                    className={cn("mt-8 flex flex-col gap-8 transition-opacity", profile.isFetching && "opacity-60")}>
-                    <div className="grid gap-6 lg:grid-cols-[628fr_519fr]">
-                        <ProfileCard title={`Average ${submitted?.variable} per month`} description={PERIOD_SUBTITLE}>
-                            <TemperatureLineChart
-                                data={view.monthly}
-                                xKey="month"
-                                series={MONTHLY_SERIES}/>
+                <div className={cn("mt-8 flex flex-col gap-8 transition-opacity", profile.isFetching && "opacity-60")}>
+                    <section className="grid gap-6" aria-label="Reference versus projected climate analytics">
+                        <h2 className="text-xl font-normal leading-8 text-foreground">Reference vs Projected Analytics</h2>
+                        <div className="grid gap-6 lg:grid-cols-[628fr_519fr]">
+                            <ProfileCard title={`Average ${submitted?.variable} per month`} description={PERIOD_SUBTITLE}>
+                                <TemperatureLineChart data={view.monthly} xKey="month" series={MONTHLY_SERIES}/>
+                            </ProfileCard>
+                            <AnalyticsCard summary={view.summary} seasons={view.seasons}/>
+                        </div>
+
+                        <div className="grid gap-4 lg:grid-cols-[760fr_384fr]">
+                            <TechnicalOverviewCard rows={view.rows}/>
+                            <ExtremesCard extremes={view.extremes}/>
+                        </div>
+
+                        <ProfileCard title={"Historical Annual Analysis"} description={PERIOD_SUBTITLE}>
+                            <TemperatureLineChart data={view.annual} xKey="year" series={ANNUAL_SERIES}/>
                         </ProfileCard>
-                        <AnalyticsCard summary={view.summary} seasons={view.seasons}/>
-                    </div>
+                    </section>
 
-                    <div className="grid gap-4 lg:grid-cols-[760fr_384fr]">
-                        <TechnicalOverviewCard rows={view.rows}/>
-                        <ExtremesCard extremes={view.extremes}/>
-                    </div>
-
-                    <ProfileCard title={"Historical Annual Analysis"} description={PERIOD_SUBTITLE}>
-                        <TemperatureLineChart
-                            data={view.annual}
-                            xKey="year"
-                            series={ANNUAL_SERIES}/>
-                    </ProfileCard>
-
-                    <section className="grid gap-6" aria-label="Markaz climate maps">
+                    <section className="grid gap-6" aria-label="Governorate climate map by Markaz">
                         <div className="flex flex-wrap items-end justify-between gap-4">
                             <div>
-                                <h2 className="text-xl font-normal leading-8 text-foreground">District level climate map</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                    Average monthly values for each Markaz in {data.governorate.name_en}.
+                                <h2 className="text-xl font-normal leading-8 text-foreground">Climate map by Markaz</h2>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    Governorate-wide {data.variable.name_en} averages for {data.governorate.name_en}, shown with Markaz boundaries.
                             </p>
                             </div>
                             <div className="inline-flex rounded-xl border border-gray-300 bg-gray-50 p-1" role="group" aria-label="Climate map period">
-                                {(["historical", "future"] as const).map((period) => (
+                                {(["reference", "projected"] as const).map((period) => (
                                     <button
                                         key={period}
                                         type="button"
@@ -283,47 +267,41 @@ export default function ClimateProfile() {
                                                 : "text-gray-700 hover:bg-white",
                                         )}
                                     >
-                                        {period === "historical" ? "Historical" : "Future"}
+                                        {period === "reference" ? "Reference" : "Projected"}
                                     </button>
                                 ))}
                             </div>
                         </div>
-                        {markazShapes.isError && <ErrorNotice error={markazShapes.error} onRetry={() => void markazShapes.refetch()} />}
-                        {activeMarkaz.isError && (
-                            <ErrorNotice
-                                error={activeMarkaz.error}
-                                onRetry={() => void activeMarkaz.refetch()}
-                            />
-                        )}
-                        {(markazShapes.isPending || (!!activeMapParams && activeMarkaz.isFetching)) && (
-                            <p role="status" className="text-sm text-gray-600">Loading {activePeriodLabel.toLowerCase()} Markaz climate data…</p>
-                        )}
+                        {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">Loading Markaz boundaries…</p>}
                         {markazShapes.data && (
                             <ProfileCard
-                                title={`${activePeriodLabel} · ${activeYearRange}`}
-                                description={mapPeriod === "future" ? submitted?.scenario : `${markazPoints[0]?.unit ?? ""} · ${data.governorate.name_en}`}
+                                title={`${mapPeriodLabel} · ${mapYearRange}`}
+                                description={`${data.governorate.name_en} · ${data.variable.unit}${mapPeriod === "projected" ? ` · ${data.scenario}` : ""}`}
                             >
                                 <div className="relative isolate h-105 overflow-hidden rounded-xl bg-[#e8eee5]">
-                                    <MarkazClimateLeafletMap points={[]} basemaps={["osm"]} markazShapes={markazShapes.data} markazValues={markazPoints} colorFor={markazScale.colorFor} />
-                                    {!activeMarkaz.isFetching && activeMapParams && activeMarkaz.data?.length === 0 && <p className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-3 py-2 text-xs">No climate data for this period.</p>}
-                                    {!activeMapParams && <p className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-3 py-2 text-xs">Select a future scenario to load the map.</p>}
+                                    <MarkazClimateLeafletMap points={[]} basemaps={["osm"]} markazShapes={markazShapes.data} markazValue={mapValue} markazUnit={data.variable.unit} colorFor={climateScale.colorFor} />
+                                    {(mapValue == null || !Number.isFinite(mapValue)) && <p className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-3 py-2 text-xs">No climate data for this period.</p>}
                                 </div>
                             </ProfileCard>
                         )}
-                        {markazScale.legend.length > 0 && <MapLegend title={`${activePeriodLabel} scale · ${markazPoints[0]?.unit ?? ""}`} items={[
-                            ...markazScale.legend,
-                            {label: "No data", range: "No observations in range", swatchColor: "#9CA3AF"},
+                        {climateScale.legend.length > 0 && <MapLegend title={`Reference / Projected scale · ${data.variable.unit}`} items={[
+                            ...climateScale.legend,
+                            {label: "No data", range: "No profile value for this period", swatchColor: "#9CA3AF"},
                         ]} />}
                     </section>
 
-                    <section className="grid gap-5" aria-label="District boundaries on the risk map">
-                        <div>
-                            <h2 className="text-xl font-normal leading-8 text-foreground">Risk map by district</h2>
-                            <p className="mt-1 text-sm text-muted-foreground">Risk values remain raster based, with Markaz boundaries for district context.</p>
-                        </div>
-                        <ProfileRiskMap shapes={markazShapes.data} />
-                    </section>
                 </div>)}
+            {submitted && (
+                <section className="mt-8 grid gap-5" aria-label="Risk map by Markaz">
+                    <div>
+                        <h2 className="text-xl font-normal leading-8 text-foreground">Risk map by district</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">Risk values remain raster based, with Markaz boundaries for district context.</p>
+                    </div>
+                    {markazShapes.isError && <ErrorNotice error={markazShapes.error} onRetry={() => void markazShapes.refetch()} />}
+                    {markazShapes.data && <ProfileRiskMap shapes={markazShapes.data} governorateCode={submitted.governorate} />}
+                    {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">Loading Markaz boundaries…</p>}
+                </section>
+            )}
         </main>
     );
 }
