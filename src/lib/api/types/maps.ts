@@ -67,6 +67,57 @@ export interface FutureClimateMapPoint {
     data_quality: string;
 }
 
+export type MarkazDataset = "historical" | "future";
+
+export interface MarkazClimatePeriodParams {
+    dataset: MarkazDataset;
+    variable: string;
+    year_from: number;
+    year_to: number;
+    governorate: string;
+    scenario?: string;
+}
+
+export interface MarkazClimatePeriodPoint {
+    code: string;
+    name_ar: string;
+    name_en: string;
+    governorate: string;
+    lat: number;
+    lon: number;
+    variable: string;
+    value: number;
+    unit: string;
+    year_from: number;
+    year_to: number;
+    dataset: MarkazDataset;
+    scenario: string | null;
+    month_count: number;
+    cells: number;
+    coverage: number;
+    model_count?: number;
+}
+
+export interface MarkazFeatureProperties {
+    code: string;
+    name_ar: string;
+    name_en: string;
+    governorate: string;
+    lat: number;
+    lon: number;
+    area_km2: number;
+}
+
+export type MarkazFeature = import("geojson").Feature<
+    import("geojson").Polygon | import("geojson").MultiPolygon,
+    MarkazFeatureProperties
+>;
+
+export type MarkazFeatureCollection = import("geojson").FeatureCollection<
+    import("geojson").Polygon | import("geojson").MultiPolygon,
+    MarkazFeatureProperties
+>;
+
 // ---- 6.4 Future heat days map --------------------------------------------
 
 /** A heat-days selection; the endpoint returns all available geographic coverage. */

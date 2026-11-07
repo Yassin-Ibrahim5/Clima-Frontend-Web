@@ -11,6 +11,7 @@ export interface FilterConfig {
     label: string;
     options?: FilterOption[];
     disabled?: boolean;
+    contentClassName?: string;
 }
 
 export interface FilterBarProps {

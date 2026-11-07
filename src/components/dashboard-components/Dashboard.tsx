@@ -10,6 +10,7 @@ import {RiskLayersBySector} from "@/components/dashboard-components/RiskLayersBy
 import {PriorityGovernorates} from "@/components/dashboard-components/PriorityGovernorates";
 import {ClimateChanges} from "@/components/dashboard-components/ClimateChanges";
 import {AlertsPanel} from "@/components/dashboard-components/AlertsPanel";
+import OutlierExplorer from "@/components/dashboard-components/OutlierExplorer";
 import { ErrorNotice } from "@/components/shared-components/QueryStatus";
 import { downloadExport } from "@/lib/api";
 import { useFutureScenarios, useMapPoints } from "@/hooks/use-climate-map";
@@ -154,6 +155,7 @@ export default function Dashboard() {
                     <AlertsPanel alerts={alerts}/>
                 </div>
             </div>
+            <OutlierExplorer/>
         </main>
     );
 }

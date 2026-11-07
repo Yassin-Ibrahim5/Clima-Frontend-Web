@@ -25,6 +25,8 @@ interface FilterSelectProps extends FilterConfig {
   onValueChange: (id: string, value: string) => void;
   /** Overrides for the trigger (e.g. a different background or text size). */
   triggerClassName?: string;
+  /** Overrides the dropdown popup width without changing the trigger width. */
+  contentClassName?: string;
 }
 
 export function FilterSelect({
@@ -35,6 +37,7 @@ export function FilterSelect({
   value,
   onValueChange,
   triggerClassName,
+  contentClassName,
 }: FilterSelectProps) {
   return (
     <Select
@@ -54,7 +57,7 @@ export function FilterSelect({
       >
         <SelectValue placeholder={label} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className={contentClassName}>
         {options.map((opt) => (
           <SelectItem key={opt.value} value={opt.value}>
             {opt.label}

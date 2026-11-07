@@ -1,22 +1,57 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import {useEffect, useState} from "react";
-import {ImageOverlay, MapContainer, Pane, Rectangle, TileLayer} from "react-leaflet";
-import type {RiskLayerSummary} from "@/lib/api";
-import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
-import {MAP_SCOPE_BOUNDS, MAP_SCOPE_CENTER} from "@/lib/geo/map-scope";
-import {EgyptAndSeasMask, LockToMapScope} from "@/components/shared-components/EgyptBounds";
+import {useEffect, useMemo, useState} from "react";
+import {GeoJSON, ImageOverlay, MapContainer, Pane, TileLayer, Tooltip, useMap} from "react-leaflet";
+import type {LatLngBounds, LatLngTuple} from "leaflet";
+import {geoJSON as leafletGeoJSON} from "leaflet";
+import type {MarkazFeatureCollection, RiskLayerSummary, RiskMarkazSummary} from "@/lib/api";
+import {EgyptMask, LockToEgypt} from "@/components/shared-components/EgyptBounds";
+import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
 
-interface RiskLeafletMapProps {
-    layers: RiskLayerSummary[];
-    basemaps: Basemap[];
-    showBlack: boolean;
-    showPng: boolean;
+const EGYPT_CENTER: LatLngTuple = [26.8, 30.8];
+
+function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
+    const map = useMap();
+
+    useEffect(() => {
+        if (!bounds.isValid()) return;
+        const limitBounds = bounds.pad(0.08);
+        const applyLimit = () => {
+            map.setMaxBounds(limitBounds);
+            map.setMinZoom(map.getBoundsZoom(limitBounds, false));
+        };
+        applyLimit();
+        map.fitBounds(bounds, {padding: [24, 24], maxZoom: 10});
+        map.on("resize", applyLimit);
+        return () => { map.off("resize", applyLimit); };
+    }, [map, bounds]);
+
+    return null;
 }
 
-export function RiskLeafletMap({layers, basemaps, showBlack, showPng}: RiskLeafletMapProps) {
+export function RiskLeafletMap({
+    layers,
+    markazShapes,
+    markazRiskSummaries,
+}: {
+    layers: RiskLayerSummary[];
+    markazShapes?: MarkazFeatureCollection;
+    markazRiskSummaries?: RiskMarkazSummary[];
+}) {
     const [mountId, setMountId] = useState<number | null>(null);
+    const selectedBounds = useMemo(
+        () => markazShapes?.features.length ? leafletGeoJSON(markazShapes).getBounds() : undefined,
+        [markazShapes],
+    );
+    const outsideMask = useMemo(
+        () => markazShapes ? buildMarkazOutsideMask(markazShapes) : null,
+        [markazShapes],
+    );
+    const summaryByMarkaz = useMemo(
+        () => new Map((markazRiskSummaries ?? []).map((summary) => [summary.markaz_code, summary])),
+        [markazRiskSummaries],
+    );
 
     useEffect(() => {
         const id = Math.random();
@@ -35,15 +70,21 @@ export function RiskLeafletMap({layers, basemaps, showBlack, showPng}: RiskLeafl
             scrollWheelZoom
             className="h-full w-full bg-black"
         >
-            {(["osm", "satellite"] as const)
-                .filter((basemap) => basemaps.includes(basemap))
-                .map((basemap) => (
-                    <TileLayer
-                        key={basemap}
-                        url={BASEMAPS[basemap].url}
-                        attribution={BASEMAPS[basemap].attribution}
-                        maxZoom={BASEMAPS[basemap].maxZoom}
-                        opacity={basemap === "satellite" && basemaps.length > 1 ? 0.55 : 1}
+            <TileLayer
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                attribution="&copy; OpenStreetMap contributors"
+                maxZoom={19}
+            />
+            {selectedBounds?.isValid() ? <LockToSelectedGovernorate bounds={selectedBounds}/> : <LockToEgypt/>}
+            <EgyptMask/>
+            {markazRiskSummaries === undefined && layers.map((layer) =>
+                layer.leaflet_bounds ? (
+                    <ImageOverlay
+                        key={layer.id}
+                        url={layer.preview_url}
+                        bounds={layer.leaflet_bounds}
+                        opacity={0.8}
+                        zIndex={10}
                     />
                 ))}
             <LockToMapScope/>
@@ -74,6 +115,42 @@ export function RiskLeafletMap({layers, basemaps, showBlack, showPng}: RiskLeafl
                     )}
                 </Pane>
             )}
+            {outsideMask && (
+                <Pane name="selected-governorate-mask" style={{zIndex: 460}}>
+                    <GeoJSON data={outsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />
+                </Pane>
+            )}
+            {markazShapes?.features.length ? (
+                <Pane name="selected-markaz-boundaries" style={{zIndex: 465}}>
+                    {markazShapes.features.map((feature) => {
+                        const summary = summaryByMarkaz.get(feature.properties.code);
+                        const meanValue = summary?.mean_value;
+                        const hasValue = meanValue != null && Number.isFinite(meanValue);
+                        return (
+                            <GeoJSON
+                                key={`markaz-risk-${feature.properties.code}-${summary?.mean_value ?? "no-data"}`}
+                                data={feature}
+                                interactive
+                                style={{
+                                    color: "#ffffff",
+                                    weight: 1.25,
+                                    fillColor: hasValue && summary ? summary.risk_color : "#94a3b8",
+                                    fillOpacity: markazRiskSummaries === undefined ? 0.01 : 0.92,
+                                    fill: true,
+                                }}
+                            >
+                                <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                                    <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
+                                    <br />
+                                    {hasValue && summary && meanValue != null
+                                        ? <>{meanValue.toFixed(2)} · {summary.risk_label_en} · {summary.pixel_count} pixels</>
+                                        : "No raster data inside this Markaz"}
+                                </Tooltip>
+                            </GeoJSON>
+                        );
+                    })}
+                </Pane>
+            ) : null}
         </MapContainer>
     );
 }

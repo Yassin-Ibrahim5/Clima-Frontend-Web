@@ -132,3 +132,11 @@
         scroll-behavior: smooth;
     }
 }
+
+.leaflet-tooltip.markaz-map-tooltip {
+    background-color: #fff !important;
+    border: 1px solid #13583b !important;
+    border-radius: 0.5rem !important;
+    color: #111827 !important;
+    box-shadow: 0 4px 14px rgb(15 23 42 / 22%) !important;
+}
