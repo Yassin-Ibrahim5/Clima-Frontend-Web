@@ -2,28 +2,20 @@
 
 import "leaflet/dist/leaflet.css";
 import {useEffect, useState} from "react";
-import {ImageOverlay, MapContainer, TileLayer, useMap} from "react-leaflet";
-import type {LatLngBoundsExpression, LatLngTuple} from "leaflet";
+import {ImageOverlay, MapContainer, Pane, Rectangle, TileLayer} from "react-leaflet";
 import type {RiskLayerSummary} from "@/lib/api";
-import {EgyptMask, LockToEgypt} from "@/components/shared-components/EgyptBounds";
+import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
+import {MAP_SCOPE_BOUNDS, MAP_SCOPE_CENTER} from "@/lib/geo/map-scope";
+import {EgyptAndSeasMask, LockToMapScope} from "@/components/shared-components/EgyptBounds";
 
-const EGYPT_BOUNDS: LatLngBoundsExpression = [
-    [21.7, 24.5],
-    [31.8, 37.0],
-];
-const EGYPT_CENTER: LatLngTuple = [26.8, 30.8];
-
-function FitEgyptBounds() {
-    const map = useMap();
-
-    useEffect(() => {
-        map.fitBounds(EGYPT_BOUNDS, {padding: [12, 12]});
-    }, [map]);
-
-    return null;
+interface RiskLeafletMapProps {
+    layers: RiskLayerSummary[];
+    basemaps: Basemap[];
+    showBlack: boolean;
+    showPng: boolean;
 }
 
-export function RiskLeafletMap({layers}: { layers: RiskLayerSummary[] }) {
+export function RiskLeafletMap({layers, basemaps, showBlack, showPng}: RiskLeafletMapProps) {
     const [mountId, setMountId] = useState<number | null>(null);
 
     useEffect(() => {
@@ -37,30 +29,50 @@ export function RiskLeafletMap({layers}: { layers: RiskLayerSummary[] }) {
     return (
         <MapContainer
             key={mountId}
-            center={EGYPT_CENTER}
-            zoom={5}
+            center={MAP_SCOPE_CENTER}
+            zoom={6}
             maxBoundsViscosity={1}
             scrollWheelZoom
-            className="h-full w-full"
+            className="h-full w-full bg-black"
         >
-            <TileLayer
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                attribution="&copy; OpenStreetMap contributors"
-                maxZoom={19}
-            />
-            <LockToEgypt/>
-            <EgyptMask/>
-            <FitEgyptBounds/>
-            {layers.map((layer) =>
-                layer.leaflet_bounds ? (
-                    <ImageOverlay
-                        key={layer.id}
-                        url={layer.preview_url}
-                        bounds={layer.leaflet_bounds}
-                        opacity={0.8}
-                        zIndex={10}
+            {(["osm", "satellite"] as const)
+                .filter((basemap) => basemaps.includes(basemap))
+                .map((basemap) => (
+                    <TileLayer
+                        key={basemap}
+                        url={BASEMAPS[basemap].url}
+                        attribution={BASEMAPS[basemap].attribution}
+                        maxZoom={BASEMAPS[basemap].maxZoom}
+                        opacity={basemap === "satellite" && basemaps.length > 1 ? 0.55 : 1}
                     />
-                ) : null,
+                ))}
+            <LockToMapScope/>
+            {(basemaps.length > 0 || showPng) && (
+                <EgyptAndSeasMask showMask={!basemaps.includes("satellite")}/>
+            )}
+            {showBlack && (
+                <Pane name="risk-black-background" style={{zIndex: 500}}>
+                    <Rectangle
+                        bounds={MAP_SCOPE_BOUNDS}
+                        interactive={false}
+                        pathOptions={{stroke: false, fillColor: "#000000", fillOpacity: 0.65}}
+                    />
+                </Pane>
+            )}
+            {showPng && (
+                <Pane name="risk-png-overlays" style={{zIndex: 550}}>
+                    {layers.map((layer) =>
+                        layer.leaflet_bounds ? (
+                            <ImageOverlay
+                                key={layer.id}
+                                url={layer.preview_url}
+                                bounds={layer.leaflet_bounds}
+                                opacity={0.8}
+                                zIndex={10}
+                            />
+                        ) : null,
+                    )}
+                </Pane>
             )}
         </MapContainer>
     );
