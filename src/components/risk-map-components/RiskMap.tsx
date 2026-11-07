@@ -17,8 +17,10 @@ import {ActionButton} from "@/components/shared-components/ActionButton";
 import { GovernorateRiskOverview } from "@/components/risk-map-components/GovernorateRiskOverview";
 import {Download} from "lucide-react";
 import {FiltersPanel} from "@/components/risk-map-components/FiltersPanel";
+import {LayerPicker} from "@/components/climate-map-components/LayerPicker";
 import {MapLegend} from "@/components/shared-components/MapLegend";
 import {ErrorNotice} from "@/components/shared-components/QueryStatus";
+import type {Basemap} from "@/lib/geo/basemaps";
 import {
     getAvailableYearInSubSector,
     getAvailableRiskScenarios,
@@ -43,6 +45,14 @@ const initialFilters: Record<string, string | null> = Object.fromEntries(
     FILTERS.map((filter) => [filter.id, ""]),
 );
 
+type RiskMapLayer = "osm" | "satellite" | "black" | "png";
+const RISK_MAP_LAYERS: {id: RiskMapLayer; label: string}[] = [
+    {id: "osm", label: "OpenStreetMap"},
+    {id: "satellite", label: "Google Satellite"},
+    {id: "black", label: "Black Background"},
+    {id: "png", label: "Risk Raster (PNG)"},
+];
+
 export default function RiskMap() {
     const sectorsQuery = useQuery({
         queryKey: ROOT_SECTORS_QUERY_KEY,
@@ -56,6 +66,7 @@ export default function RiskMap() {
     const [selectedSector, setSelectedSector] = useState<SectorOption | null>(
         null,
     );
+    const [mapLayers, setMapLayers] = useState<RiskMapLayer[]>(["osm", "png"]);
 
     const yearsQuery = useQuery({
         queryKey: ["risk-map", "subsector-years", selectedSector?.apiId],
@@ -80,7 +91,7 @@ export default function RiskMap() {
 
     const selectedYear = filters.year ? Number(filters.year) : undefined;
     const isHistoricalYear =
-        selectedYear !== undefined && selectedYear < HISTORICAL_CUTOFF_YEAR;
+        selectedYear !== undefined && selectedYear <= HISTORICAL_CUTOFF_YEAR;
     const hasScenarioFilters =
         selectedSector?.apiId !== undefined &&
         selectedSector.rootApiId !== undefined &&
@@ -210,7 +221,7 @@ export default function RiskMap() {
             }
 
             const year = value ? Number(value) : undefined;
-            const historical = year !== undefined && year < HISTORICAL_CUTOFF_YEAR;
+            const historical = year !== undefined && year <= HISTORICAL_CUTOFF_YEAR;
 
             return {
                 ...prevFilters,
@@ -244,7 +255,7 @@ export default function RiskMap() {
         const rootApiId = selectedSector.rootApiId ?? selectedSector.apiId;
         const isRootSector = rootApiId === selectedSector.apiId;
         const scenario =
-            year !== undefined && year < HISTORICAL_CUTOFF_YEAR
+            year !== undefined && year <= HISTORICAL_CUTOFF_YEAR
                 ? "historical"
                 : filters.scenario?.trim();
         const params: RiskLayersParams = {
@@ -350,8 +361,15 @@ console.log("Error:", summariesQuery.error);
                             {layersMutation.data.count === 1 ? "" : "s"} found.
                         </p>
                     )}
-                    <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-[#e8eee5]">
-                        <RiskLeafletMap layers={displayedLayers}/>
+                    <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-black">
+                        <RiskLeafletMap
+                            layers={displayedLayers}
+                            basemaps={mapLayers.filter(
+                                (layer): layer is Basemap => layer === "osm" || layer === "satellite",
+                            )}
+                            showBlack={mapLayers.includes("black")}
+                            showPng={mapLayers.includes("png")}
+                        />
                         {layersMutation.isPending && (
                             <div
                                 className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm text-gray-800"
@@ -360,21 +378,24 @@ console.log("Error:", summariesQuery.error);
                                 Loading risk layers…
                             </div>
                         )}
-                        {!layersMutation.isPending &&
+                        {mapLayers.length > 0 &&
+                            !layersMutation.isPending &&
                             layersMutation.data?.layers.length === 0 && (
                                 <div
                                     className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] mx-auto w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow">
                                     No risk layers match these filters.
                                 </div>
                             )}
-                        {!layersMutation.isPending && !layersMutation.data && (
+                        {mapLayers.length > 0 &&
+                            !layersMutation.isPending &&
+                            !layersMutation.data && (
                             <div
                                 className="pointer-events-none absolute inset-x-0 bottom-4 z-[1000] mx-auto w-fit rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow">
                                 Select filters and update to view risk layers.
                             </div>
                         )}
                     </div>
-                    {layersMutation.data?.layers.some(
+                    {mapLayers.includes("png") && layersMutation.data?.layers.some(
                         (layer) => !layer.leaflet_bounds,
                     ) && (
                         <p className="mt-2 text-sm text-amber-900" role="alert">
@@ -403,6 +424,13 @@ console.log("Error:", summariesQuery.error);
                 </section>
 
                 <aside className="grid min-w-0 gap-5 md:grid-cols-1 md:items-start xl:w-[22rem] xl:shrink-0">
+                    <LayerPicker
+                        title="Risk Map Layers"
+                        layers={RISK_MAP_LAYERS}
+                        value={mapLayers}
+                        onValueChange={setMapLayers}
+                        allowEmpty
+                    />
                     {isHistoricalYear && (
                         <p className="rounded-xl border border-gray-500 bg-gray-50 px-4 py-3 text-sm text-gray-800">
                             Scenario: Historical (not applicable)
@@ -426,7 +454,7 @@ console.log("Error:", summariesQuery.error);
                         onFilterChange={handleFilterChange}
                         onSubmit={handleSubmit}
                     />
-                    {displayedLayer && (
+                    {mapLayers.includes("png") && displayedLayer && (
                         <MapLegend
                             title={getRiskLayerLegendTitle(displayedLayer)}
                             items={getRiskLayerLegend(displayedLayer)}

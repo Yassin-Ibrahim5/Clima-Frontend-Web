@@ -9,13 +9,17 @@ interface LayerPickerProps<T extends string> {
     /** Currently selected layer ids. */
     value: T[];
     onValueChange: (value: T[]) => void;
+    title?: string;
+    allowEmpty?: boolean;
 }
 
-/** Multi-select layer list. At least one layer always stays selected. */
+/** Multi-select layer list with optional support for an empty selection. */
 export function LayerPicker<T extends string>({
                                                   layers,
                                                   value,
                                                   onValueChange,
+                                                  title = "Climate Map Layers",
+                                                  allowEmpty = false,
                                               }: LayerPickerProps<T>) {
     const uid = useId();
     const titleId = `${uid}-title`;
@@ -31,12 +35,12 @@ export function LayerPicker<T extends string>({
                     id={titleId}
                     className="mb-5 border-b border-white/80 pb-5 text-center font-['Outfit'] text-base font-medium text-white"
                 >
-                    Climate Map Layers
+                    {title}
                 </h2>
                 <div role="group" aria-labelledby={titleId} className="flex flex-col gap-3">
                     {layers.map((layer) => {
                         const checked = value.includes(layer.id);
-                        const isLast = checked && value.length === 1;
+                        const isLast = !allowEmpty && checked && value.length === 1;
                         return (
                             <label
                                 key={layer.id}

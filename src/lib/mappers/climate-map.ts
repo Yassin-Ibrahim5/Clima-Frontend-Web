@@ -12,11 +12,13 @@ import type {
 
 import type {FilterConfig, FilterOption} from "@/components/shared-components/FilterSelect";
 import type {LegendItem} from "@/components/shared-components/MapLegend";
+import type {Basemap} from "@/lib/geo/basemaps";
+
+export type {Basemap} from "@/lib/geo/basemaps";
 
 // Types
 export type DataType = "historical" | "future" | "heat";
-export type Basemap = "osm" | "satellite";
-export type MapLayer = "osm" | "satellite" | "governorates" | "protected";
+export type MapLayer = Basemap | "governorates" | "protected";
 
 
 // Keys match the FilterConfig ids, so `values[f.id]` works in FilterBar

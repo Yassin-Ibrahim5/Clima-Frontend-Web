@@ -172,11 +172,12 @@ export default function InteractiveClimateMap() {
 
             <div className="mt-8 flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-8">
                 <section className="min-w-0 flex-1" aria-label="Climate Map">
-                    <div className="relative isolate aspect-800/555 min-h-80 w-full overflow-hidden rounded-2xl bg-white/60">
+                    <div className="relative isolate aspect-800/555 min-h-80 w-full overflow-hidden rounded-2xl bg-black">
                         <ClimateMap
                             points={points}
                             colorFor={scale.colorFor}
                             basemaps={basemapsFor(layers)}
+                            hasVisibleLayers={layers.length > 0}
                             shapes={shapes.data}
                         />
                         {isFetching && (
@@ -184,7 +185,7 @@ export default function InteractiveClimateMap() {
                                 Loading...
                             </div>
                         )}
-                        {!hasDataLayer && (
+                        {layers.length > 0 && !hasDataLayer && (
                             <div className="absolute inset-x-0 top-3 z-1000 mx-auto w-fit max-w-[90%] rounded-full bg-white/90 px-4 py-1.5 text-center text-xs shadow">
                                 Tick &quot;Governorate Data&quot; or &quot;Natural Protected Areas&quot; to see data on the map.
                             </div>
@@ -197,7 +198,12 @@ export default function InteractiveClimateMap() {
                     </div>
                 </section>
                 <aside className="grid gap-6 md:grid-cols-2 xl:w-83.75 xl:shrink-0 xl:grid-cols-1">
-                    <LayerPicker layers={MAP_LAYERS} value={layers} onValueChange={setLayers} />
+                    <LayerPicker
+                        layers={MAP_LAYERS}
+                        value={layers}
+                        onValueChange={setLayers}
+                        allowEmpty
+                    />
                     <MapLegend items={scale.legend} />
                 </aside>
             </div>

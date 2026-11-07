@@ -3,19 +3,18 @@
 import { useEffect, useMemo } from "react";
 import { GeoJSON, Pane, useMap } from "react-leaflet";
 import { latLngBounds } from "leaflet";
-import { EGYPT_BOUNDS, EGYPT_OUTLINE } from "@/lib/geo/egypt-outline";
-import { buildEgyptMask } from "@/lib/mappers/egypt-mask";
+import { EGYPT_LAND_BORDER, EGYPT_LIBYA_BORDER } from "@/lib/geo/egypt-land-border";
+import { MAP_SCOPE_BOUNDS } from "@/lib/geo/map-scope";
+import { buildEgyptAndSeasMask } from "@/lib/mappers/egypt-mask";
 
 /**
- * Keeps the view on Egypt: the user can't pan away and can't zoom out past the
- * point where Egypt fills the map. Re-applies when the container is resized.
- * Place it BEFORE any component that moves the map (e.g. FitToPoints).
+ * Keeps the view within the regional map scope. Re-applies when the container is resized.
  */
-export function LockToEgypt() {
+export function LockToMapScope() {
     const map = useMap();
 
     useEffect(() => {
-        const bounds = latLngBounds(EGYPT_BOUNDS).pad(0.05);
+        const bounds = latLngBounds(MAP_SCOPE_BOUNDS).pad(0.05);
 
         const lock = () => {
             map.setMaxBounds(bounds);
@@ -23,9 +22,8 @@ export function LockToEgypt() {
             map.setMinZoom(minZoom);
             if (map.getZoom() < minZoom) map.setZoom(minZoom);
         };
-
         lock();
-        map.fitBounds(bounds, { animate: false });
+        lock();
         map.on("resize", lock);
         return () => {
             map.off("resize", lock);
@@ -35,20 +33,37 @@ export function LockToEgypt() {
     return null;
 }
 
-/** Paints over everything outside Egypt and draws Egypt's border. Not interactive. */
-export function EgyptMask({ fill = "#EAF3EE", border = "#13583B" }: { fill?: string; border?: string }) {
-    const mask = useMemo(() => buildEgyptMask(EGYPT_OUTLINE), []);
+/** Masks everything except Egypt and adjacent seas, then draws Egypt's land border. */
+export function EgyptAndSeasMask({
+    fill = "#EAF3EE",
+    border = "#13583B",
+    showMask = true,
+}: {
+    fill?: string;
+    border?: string;
+    showMask?: boolean;
+}) {
+    const mask = useMemo(() => buildEgyptAndSeasMask(), []);
 
     return (
         <>
-            <Pane name="egypt-mask" style={{ zIndex: 450 }}>
-                <GeoJSON data={mask} interactive={false} style={{ stroke: false, fillColor: fill, fillOpacity: 1 }} />
-            </Pane>
+            {showMask && (
+                <Pane name="egypt-seas-mask" style={{ zIndex: 450 }}>
+                    <GeoJSON data={mask} interactive={false} style={{ stroke: false, fillColor: fill, fillOpacity: 1 }} />
+                </Pane>
+            )}
             <Pane name="egypt-border" style={{ zIndex: 455 }}>
                 <GeoJSON
-                    data={EGYPT_OUTLINE}
+                    data={EGYPT_LAND_BORDER}
                     interactive={false}
                     style={{ color: border, weight: 1.5, fill: false }}
+                />
+            </Pane>
+            <Pane name="egypt-libya-border" style={{ zIndex: 460 }}>
+                <GeoJSON
+                    data={EGYPT_LIBYA_BORDER}
+                    interactive={false}
+                    style={{ color: border, weight: 2.5, fill: false }}
                 />
             </Pane>
         </>

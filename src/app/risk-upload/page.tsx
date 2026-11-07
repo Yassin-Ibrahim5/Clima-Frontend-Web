@@ -40,7 +40,7 @@ function RiskUploadContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const isHistoricalYear = year !== "" && Number(year) < HISTORICAL_CUTOFF_YEAR;
+  const isHistoricalYear = year !== "" && Number(year) <= HISTORICAL_CUTOFF_YEAR;
 
   const rootSectorsQuery = useQuery({
     queryKey: ROOT_SECTORS_QUERY_KEY,
@@ -114,7 +114,7 @@ function RiskUploadContent() {
   const handleYearChange = (value: string) => {
     setYear(value);
     setScenario(
-      value !== "" && Number(value) < HISTORICAL_CUTOFF_YEAR
+      value !== "" && Number(value) <= HISTORICAL_CUTOFF_YEAR
         ? "historical"
         : "",
     );

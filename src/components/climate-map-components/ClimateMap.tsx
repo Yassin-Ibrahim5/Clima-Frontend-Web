@@ -20,7 +20,6 @@ import {
 } from "leaflet";
 import {
     joinGovernorates,
-    type Basemap,
     type GovernorateShapes,
     type MapPoint,
 } from "@/lib/mappers/climate-map";
@@ -110,6 +109,8 @@ interface ClimateMapProps {
     colorFor: (value: number) => string;
     /** Selected basemaps, bottom to top. Empty = no tiles. */
     basemaps: Basemap[];
+    /** Whether any map layer is selected. */
+    hasVisibleLayers: boolean;
     /** Governorate boundaries. Without them governorates fall back to circles. */
     shapes?: GovernorateShapes;
     /** Governorate code to zoom to and outline. */
@@ -171,12 +172,12 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
     return (
         <MapContainer
             key={mountId}
-            center={EGYPT_CENTER}
-            zoom={6}
+            center={MAP_SCOPE_CENTER}
+            zoom={7}
             maxBoundsViscosity={1}
 
             scrollWheelZoom
-            className="h-full w-full"
+            className="h-full w-full bg-black"
         >
             {basemaps.map((b) => (
                 <TileLayer
@@ -197,7 +198,7 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
             <FitToPoints points={points} focusCode={focusCode} focusBounds={hasMarkazBounds ? undefined : focusBounds} focusSignature={hasMarkazBounds ? markazSignature : undefined} />
 
             {/* Governorates without data: neutral grey */}
-            {noData.map((f) => (
+            {hasVisibleLayers && noData.map((f) => (
                 <GeoJSON
                     key={`nodata-${f.properties.key}`}
                     data={f}
@@ -212,7 +213,7 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
             ))}
 
             {/* Governorates with data: the whole area is coloured */}
-            {areas.map(({ feature, point }) => {
+            {hasVisibleLayers && areas.map(({ feature, point }) => {
                 const fill = colorFor(point.value);
                 const focused = point.code === focusCode;
                 const baseWeight = focused ? 3 : 1.2;
@@ -272,7 +273,7 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
             })}</Pane> : null}
 
             {/* Governorates we couldn't match to a boundary keep their circle */}
-            {fallback.map((p) => (
+            {hasVisibleLayers && fallback.map((p) => (
                 <CircleMarker
                     key={`fallback-${p.code}`}
                     center={[p.lat, p.lon]}
@@ -293,7 +294,7 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
             ))}
 
             {/* Protected areas have no boundaries in the API, so they stay as small markers */}
-            {areaPoints.map((p) => (
+            {hasVisibleLayers && areaPoints.map((p) => (
                 <CircleMarker
                     key={`protected_area:${p.code}`}
                     center={[p.lat, p.lon]}

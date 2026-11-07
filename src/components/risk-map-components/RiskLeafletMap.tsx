@@ -64,11 +64,11 @@ export function RiskLeafletMap({
     return (
         <MapContainer
             key={mountId}
-            center={EGYPT_CENTER}
-            zoom={5}
+            center={MAP_SCOPE_CENTER}
+            zoom={6}
             maxBoundsViscosity={1}
             scrollWheelZoom
-            className="h-full w-full"
+            className="h-full w-full bg-black"
         >
             <TileLayer
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -86,7 +86,34 @@ export function RiskLeafletMap({
                         opacity={0.8}
                         zIndex={10}
                     />
-                ) : null,
+                ))}
+            <LockToMapScope/>
+            {(basemaps.length > 0 || showPng) && (
+                <EgyptAndSeasMask showMask={!basemaps.includes("satellite")}/>
+            )}
+            {showBlack && (
+                <Pane name="risk-black-background" style={{zIndex: 500}}>
+                    <Rectangle
+                        bounds={MAP_SCOPE_BOUNDS}
+                        interactive={false}
+                        pathOptions={{stroke: false, fillColor: "#000000", fillOpacity: 0.65}}
+                    />
+                </Pane>
+            )}
+            {showPng && (
+                <Pane name="risk-png-overlays" style={{zIndex: 550}}>
+                    {layers.map((layer) =>
+                        layer.leaflet_bounds ? (
+                            <ImageOverlay
+                                key={layer.id}
+                                url={layer.preview_url}
+                                bounds={layer.leaflet_bounds}
+                                opacity={0.8}
+                                zIndex={10}
+                            />
+                        ) : null,
+                    )}
+                </Pane>
             )}
             {outsideMask && (
                 <Pane name="selected-governorate-mask" style={{zIndex: 460}}>
