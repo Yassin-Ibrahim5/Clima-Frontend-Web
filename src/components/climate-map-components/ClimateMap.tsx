@@ -24,10 +24,10 @@ import {
     type MapPoint,
 } from "@/lib/mappers/climate-map";
 import type {MarkazFeatureCollection} from "@/lib/api/types/maps";
-import { EgyptMask, LockToEgypt } from "../shared-components/EgyptBounds";
+import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
+import {MAP_SCOPE_CENTER} from "@/lib/geo/map-scope";
+import {EgyptAndSeasMask, LockToMapScope} from "../shared-components/EgyptBounds";
 import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
-
-const EGYPT_CENTER: LatLngTuple = [26.8, 30.0];
 
 function LockToMarkazArea({bounds}: {bounds?: LatLngBounds}) {
     const map = useMap();
@@ -45,22 +45,6 @@ function LockToMarkazArea({bounds}: {bounds?: LatLngBounds}) {
     }, [map, bounds]);
     return null;
 }
-
-const BASEMAPS: Record<Basemap, { url: string; attribution: string; maxZoom: number }> = {
-    osm: {
-        url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        attribution: "&copy; OpenStreetMap contributors",
-        maxZoom: 19,
-    },
-    // Google's tile URL isn't covered by a public licence for third-party sites.
-    // For a free alternative use Esri World Imagery:
-    // https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
-    satellite: {
-        url: "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
-        attribution: "Imagery &copy; Google",
-        maxZoom: 20,
-    },
-};
 
 /** Re-frames the map when the SET of features changes (not on every value change). */
 function FitToPoints({
@@ -121,7 +105,7 @@ interface ClimateMapProps {
     markazUnit?: string;
 }
 
-export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, markazShapes, markazValue, markazUnit = "" }: ClimateMapProps) {
+export function ClimateMap({ points, colorFor, basemaps, hasVisibleLayers, shapes, focusCode, markazShapes, markazValue, markazUnit = "" }: ClimateMapProps) {
     // A fresh id every time this component (re)mounts. Used as the MapContainer `key`,
     // it gives Leaflet a brand-new DOM node, which avoids "Map container is being reused"
     // (React StrictMode, Fast Refresh, and Next keeping the old page alive on back-navigation).
@@ -188,8 +172,8 @@ export function ClimateMap({ points, colorFor, basemaps, shapes, focusCode, mark
                     opacity={b === "satellite" && blended ? 0.55 : 1}
                 />
             ))}
-            {hasMarkazBounds ? <LockToMarkazArea bounds={markazBounds} /> : <LockToEgypt />}
-            <EgyptMask />
+            {hasMarkazBounds ? <LockToMarkazArea bounds={markazBounds} /> : <LockToMapScope />}
+            <EgyptAndSeasMask />
             {markazOutsideMask && (
                 <Pane name="climate-selected-governorate-mask" style={{zIndex: 460}}>
                     <GeoJSON data={markazOutsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />

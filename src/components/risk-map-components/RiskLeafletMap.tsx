@@ -2,14 +2,14 @@
 
 import "leaflet/dist/leaflet.css";
 import {useEffect, useMemo, useState} from "react";
-import {GeoJSON, ImageOverlay, MapContainer, Pane, TileLayer, Tooltip, useMap} from "react-leaflet";
-import type {LatLngBounds, LatLngTuple} from "leaflet";
+import {GeoJSON, ImageOverlay, MapContainer, Pane, Rectangle, TileLayer, Tooltip, useMap} from "react-leaflet";
+import type {LatLngBounds} from "leaflet";
 import {geoJSON as leafletGeoJSON} from "leaflet";
 import type {MarkazFeatureCollection, RiskLayerSummary, RiskMarkazSummary} from "@/lib/api";
-import {EgyptMask, LockToEgypt} from "@/components/shared-components/EgyptBounds";
+import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
+import {MAP_SCOPE_BOUNDS, MAP_SCOPE_CENTER} from "@/lib/geo/map-scope";
+import {EgyptAndSeasMask, LockToMapScope} from "@/components/shared-components/EgyptBounds";
 import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
-
-const EGYPT_CENTER: LatLngTuple = [26.8, 30.8];
 
 function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
     const map = useMap();
@@ -32,10 +32,16 @@ function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
 
 export function RiskLeafletMap({
     layers,
+    basemaps,
+    showBlack,
+    showPng,
     markazShapes,
     markazRiskSummaries,
 }: {
     layers: RiskLayerSummary[];
+    basemaps: Basemap[];
+    showBlack: boolean;
+    showPng: boolean;
     markazShapes?: MarkazFeatureCollection;
     markazRiskSummaries?: RiskMarkazSummary[];
 }) {
@@ -49,9 +55,16 @@ export function RiskLeafletMap({
         [markazShapes],
     );
     const summaryByMarkaz = useMemo(
-        () => new Map((markazRiskSummaries ?? []).map((summary) => [summary.markaz_code, summary])),
+        () =>
+            new Map(
+                (markazRiskSummaries ?? []).map((summary) => [
+                    summary.markaz_code,
+                    summary,
+                ]),
+            ),
         [markazRiskSummaries],
     );
+    const blended = basemaps.length > 1;
 
     useEffect(() => {
         const id = Math.random();
@@ -70,24 +83,20 @@ export function RiskLeafletMap({
             scrollWheelZoom
             className="h-full w-full bg-black"
         >
-            <TileLayer
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                attribution="&copy; OpenStreetMap contributors"
-                maxZoom={19}
-            />
-            {selectedBounds?.isValid() ? <LockToSelectedGovernorate bounds={selectedBounds}/> : <LockToEgypt/>}
-            <EgyptMask/>
-            {markazRiskSummaries === undefined && layers.map((layer) =>
-                layer.leaflet_bounds ? (
-                    <ImageOverlay
-                        key={layer.id}
-                        url={layer.preview_url}
-                        bounds={layer.leaflet_bounds}
-                        opacity={0.8}
-                        zIndex={10}
-                    />
-                ))}
-            <LockToMapScope/>
+            {basemaps.map((basemap) => (
+                <TileLayer
+                    key={basemap}
+                    url={BASEMAPS[basemap].url}
+                    attribution={BASEMAPS[basemap].attribution}
+                    maxZoom={BASEMAPS[basemap].maxZoom}
+                    opacity={basemap === "satellite" && blended ? 0.55 : 1}
+                />
+            ))}
+            {selectedBounds?.isValid() ? (
+                <LockToSelectedGovernorate bounds={selectedBounds}/>
+            ) : (
+                <LockToMapScope/>
+            )}
             {(basemaps.length > 0 || showPng) && (
                 <EgyptAndSeasMask showMask={!basemaps.includes("satellite")}/>
             )}

@@ -144,6 +144,9 @@ export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatur
                 <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-[#e8eee5]">
                     <RiskLeafletMap
                         layers={displayedLayer ? [displayedLayer] : []}
+                        basemaps={["osm"]}
+                        showBlack={false}
+                        showPng
                         markazShapes={shapes}
                         markazRiskSummaries={markazSummariesQuery.data?.results}
                     />

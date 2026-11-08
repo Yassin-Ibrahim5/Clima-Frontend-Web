@@ -279,7 +279,7 @@ export default function ClimateProfile() {
                                 description={`${data.governorate.name_en} · ${data.variable.unit}${mapPeriod === "projected" ? ` · ${data.scenario}` : ""}`}
                             >
                                 <div className="relative isolate h-105 overflow-hidden rounded-xl bg-[#e8eee5]">
-                                    <MarkazClimateLeafletMap points={[]} basemaps={["osm"]} markazShapes={markazShapes.data} markazValue={mapValue} markazUnit={data.variable.unit} colorFor={climateScale.colorFor} />
+                                    <MarkazClimateLeafletMap points={[]} basemaps={["osm"]} hasVisibleLayers={false} markazShapes={markazShapes.data} markazValue={mapValue} markazUnit={data.variable.unit} colorFor={climateScale.colorFor} />
                                     {(mapValue == null || !Number.isFinite(mapValue)) && <p className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-3 py-2 text-xs">No climate data for this period.</p>}
                                 </div>
                             </ProfileCard>
