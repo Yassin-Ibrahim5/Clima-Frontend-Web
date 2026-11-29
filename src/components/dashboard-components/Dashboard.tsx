@@ -18,6 +18,7 @@ import { useProfileReference } from "@/hooks/use-climate-profile";
 import { useRiskLayers } from "@/hooks/use-dashboard";
 import { toExportParams } from "@/lib/mappers/climate-map";
 import {
+    HEAT_VARIABLE,
     HEAT_THRESHOLD,
     buildAlerts,
     buildDashboardFilterConfigs,
@@ -62,29 +63,53 @@ export default function Dashboard() {
         futureAvailabilityParams,
         Boolean(filters?.climateMetric && filters?.scenario && selectedScenarioFamily),
     );
+    const heatAvailabilityParams = useMemo(() => ({
+        data_type: "heat" as const,
+        geography_type: "governorate",
+        variable: HEAT_VARIABLE,
+        scenario_family: selectedScenarioFamily,
+        scenario: filters?.scenario || undefined,
+    }), [filters?.scenario, selectedScenarioFamily]);
+    const heatAvailability = useClimateMapFilters(
+        heatAvailabilityParams,
+        Boolean(filters?.scenario && selectedScenarioFamily),
+    );
     const futureYears = futureAvailability.data?.options.years;
     const projectionYear = useMemo(() => {
-        if (!filters) return "";
-        if (!futureYears?.length || futureYears.includes(Number(filters.projectionYear))) {
+        if (!filters || futureAvailability.isFetching || !futureYears?.length) return "";
+        if (futureYears.includes(Number(filters.projectionYear))) {
             return filters.projectionYear;
         }
         const replacement = futureYears.includes(2050) ? 2050 : futureYears[0];
         return replacement === undefined ? "" : String(replacement);
-    }, [filters, futureYears]);
+    }, [filters, futureAvailability.isFetching, futureYears]);
     const displayedFilters = filters ? { ...filters, projectionYear } : null;
 
     useEffect(() => {
         if (!reference.data || !scenarios.data || filters) return;
         const defaults = defaultDashboardFilters(reference.data, scenarios.data);
-        queueMicrotask(() => {
-            setFilters(defaults);
-            setSubmitted(defaults);
-        })
+        queueMicrotask(() => setFilters(defaults));
     }, [reference.data, scenarios.data, filters]);
 
+    useEffect(() => {
+        if (!filters || submitted || futureAvailability.isFetching || !projectionYear) return;
+        const initialFilters = {...filters, projectionYear};
+        queueMicrotask(() => {
+            setFilters(initialFilters);
+            setSubmitted(initialFilters);
+        });
+    }, [filters, futureAvailability.isFetching, projectionYear, submitted]);
+
     const queries = useMemo(
-        () => (submitted ? toDashboardQueries(submitted, combos) : null),
-        [submitted, combos]
+        () => {
+            if (!submitted) return null;
+            const dashboardQueries = toDashboardQueries(submitted, combos);
+            const heatYears = heatAvailability.data?.options.years;
+            const heatIsAvailable = !heatAvailability.isFetching &&
+                heatYears?.includes(dashboardQueries.heat.year);
+            return {...dashboardQueries, heat: heatIsAvailable ? dashboardQueries.heat : null};
+        },
+        [submitted, combos, heatAvailability.data, heatAvailability.isFetching]
     );
     const baseline = useMapPoints(queries?.baseline ?? null);
     const future = useMapPoints(queries?.future ?? null);
@@ -115,10 +140,10 @@ export default function Dashboard() {
             reference.data,
             combos,
             futureYears ?? [],
-            futureAvailability.isPending,
+            futureAvailability.isFetching || !futureAvailability.data,
             locale,
         ),
-        [reference.data, combos, futureYears, futureAvailability.isPending, locale]
+        [reference.data, combos, futureYears, futureAvailability.isFetching, futureAvailability.data, locale]
     );
 
     const handleFilterChange =(id: string, value: string | null) =>
@@ -137,10 +162,10 @@ export default function Dashboard() {
         mutationFn: () => downloadExport("csv", exportParams ?? undefined)
     });
     const isFetching = baseline.isFetching || future.isFetching || heat.isFetching;
-    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? futureAvailability.error ?? baseline.error ?? future.error ?? heat.error;
+    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? futureAvailability.error ?? heatAvailability.error ?? baseline.error ?? future.error ?? heat.error;
 
     const retry = () => {
-        [reference, scenarios, riskLayers, futureAvailability, baseline, future, heat].forEach((q) => q.isError && q.refetch());
+        [reference, scenarios, riskLayers, futureAvailability, heatAvailability, baseline, future, heat].forEach((q) => q.isError && q.refetch());
     }
 
     const subtitle = t("{governorates} governorates | {layers} risk layers | {sectors} sectors", {
@@ -173,7 +198,7 @@ export default function Dashboard() {
                 values={displayedFilters ?? ({} as Record<string, string>)}
                 onChange={handleFilterChange}
                 onSubmit={handleSubmit}
-                submitDisabled={!displayedFilters || futureAvailability.isPending || !futureYears?.length}
+                submitDisabled={!displayedFilters || futureAvailability.isFetching || !futureYears?.length || !projectionYear}
             />
 
             {loadError && <ErrorNotice error={loadError} onRetry={retry} />}

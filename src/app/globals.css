@@ -214,9 +214,7 @@ html.dark body {
     [class~="bg-gray-50/80"],
     [class~="bg-gray-100/95"],
     [class~="bg-gray-100"],
-    [class~="bg-emerald-50/40"],
-    [class~="bg-emerald-50/80"],
-    [class~="bg-amber-50/80"]
+    [class~="bg-gray-950/5"]
 ) {
     background-color: #1b2b2f !important;
 }
@@ -224,10 +222,19 @@ html.dark body {
 .dark :is(
     [class~="hover:bg-gray-50/80"],
     [class~="hover:bg-emerald-50/40"],
+    [class~="hover:bg-emerald-50"],
     [class~="odd:bg-white"],
     [class~="even:bg-gray-50/60"]
 ):hover {
     background-color: #2a4143 !important;
+}
+
+.dark [class~="hover:bg-emerald-50"]:hover {
+    background-color: #173a33 !important;
+}
+
+.dark [class~="hover:bg-red-50"]:hover {
+    background-color: #492d33 !important;
 }
 
 .dark [class~="odd:bg-white"]:nth-child(odd) {
@@ -289,8 +296,33 @@ html.dark body {
     border-color: #3a5054 !important;
 }
 
+.dark :is([class~="border-black/10"], [class~="border-gray-950"]) {
+    border-color: #3a5054 !important;
+}
+
+.dark [class~="divide-gray-100"] > :not(:last-child) {
+    border-color: #3a5054 !important;
+}
+
+.dark :is([class~="border-emerald-900/10"], [class~="border-green-200"]) {
+    border-color: #345a45 !important;
+}
+
+.dark :is([class~="border-amber-200"], [class~="border-amber-300"], [class~="border-amber-400"]) {
+    border-color: #685b38 !important;
+}
+
+.dark :is([class~="border-red-200"], [class~="border-red-300"], [class~="border-red-400"]) {
+    border-color: #684044 !important;
+}
+
+.dark [class~="border-sky-300"] {
+    border-color: #365566 !important;
+}
+
 .dark :is(
     [class~="bg-emerald-50"], [class~="bg-emerald-100"], [class~="bg-green-50"],
+    [class~="bg-emerald-50/10"], [class~="bg-emerald-50/40"], [class~="bg-emerald-50/80"],
     [class~="bg-green-100"], [class~="bg-green-200"]
 ) {
     background-color: #173a33 !important;
@@ -316,7 +348,7 @@ html.dark body {
     color: #f28b91 !important;
 }
 
-.dark :is([class~="bg-amber-50"], [class~="bg-amber-100"]) {
+.dark :is([class~="bg-amber-50"], [class~="bg-amber-50/80"], [class~="bg-amber-100"]) {
     background-color: #413923 !important;
 }
 

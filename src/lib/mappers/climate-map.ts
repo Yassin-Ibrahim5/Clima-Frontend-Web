@@ -23,7 +23,7 @@ export type MapLayer = Basemap | "governorates" | "protected";
 
 // Keys match the FilterConfig ids, so `values[f.id]` works in FilterBar
 export type MapFilters = {
-    dataType: DataType;
+    dataType: "historical" | "future";
     year: string;
     month: string;
     climateMetric: string;
@@ -89,7 +89,6 @@ export const MAP_LAYERS: { id: MapLayer, label: string }[] = [
 const DATA_TYPE_OPTIONS: FilterOption[] = [
     {value: "historical", label: "Historical"},
     {value: "future", label: "Future Projection"},
-    {value: "heat", label: "Future Heat Days"},
 ]
 
 export const MONTH_NAMES = [
@@ -182,7 +181,6 @@ export function buildFilterConfigs(
         value: variable.code,
         label: locale === "ar" ? variable.name_ar : locale === "fr" ? variable.name_fr : variable.name_en,
     }));
-    const isHeat = f.dataType === "heat";
     const scenarioFamilies = strings(values?.scenario_families);
     const modelValues = values?.models ?? [];
     const memberValues = values?.ensemble_members ?? [];
@@ -195,7 +193,7 @@ export function buildFilterConfigs(
     const resolutions = values?.temporal_resolutions ?? [];
 
     const filters: FilterConfig[] = [{id: "dataType", label: "Data Type", options: DATA_TYPE_OPTIONS}];
-    if (!isHeat && variableOptions.length > 1) {
+    if (variableOptions.length > 1) {
         filters.push({id: "climateMetric", label: "Climate Metric", options: variableOptions, disabled: !variableOptions.length});
     }
     if (f.dataType === "historical") {
@@ -209,15 +207,15 @@ export function buildFilterConfigs(
     if ((values?.scenarios.length ?? 0) > 1) filters.push({id: "scenario", label: "Scenario", options: strings(values?.scenarios)});
     if (modelOptions.length > 1) filters.push({id: "modelName", label: "Climate Model", options: modelOptions});
     if (memberOptions.length > 1) filters.push({id: "ensembleMember", label: "Ensemble Member", options: memberOptions});
-    if (!isHeat && resolutions.length > 1) {
+    if (resolutions.length > 1) {
         filters.push({id: "temporalResolution", label: "Temporal Resolution", options: strings(resolutions)});
     }
     if ((values?.years.length ?? 0) > 1) filters.push({id: "year", label: "Year", options: numbers(values?.years)});
     if ((values?.months.length ?? 0) > 1) filters.push({id: "month", label: "Month", options: numbers(values?.months, true)});
-    if (!isHeat && ["daily", "hourly"].includes(f.temporalResolution) && (values?.days.length ?? 0) > 1) {
+    if (["daily", "hourly"].includes(f.temporalResolution) && (values?.days.length ?? 0) > 1) {
         filters.push({id: "day", label: "Day", options: numbers(values?.days)});
     }
-    if (!isHeat && f.temporalResolution === "hourly" && (values?.hours.length ?? 0) > 1) {
+    if (f.temporalResolution === "hourly" && (values?.hours.length ?? 0) > 1) {
         filters.push({id: "hour", label: "Hour", options: numbers(values?.hours)});
     }
     return filters;
@@ -276,7 +274,6 @@ export function hasCompleteCascadeSelection(f: MapFilters, cascade?: ClimateMapC
     if (f.modelName && f.modelName !== "all" && selected.model_name !== f.modelName) return false;
     if (f.ensembleMember && f.ensembleMember !== "all" && selected.ensemble_member !== f.ensembleMember) return false;
 
-    if (f.dataType === "heat") return true;
     if (!oneOf(f.temporalResolution, selected.temporal_resolution, cascade.options.temporal_resolutions)) return false;
     const resolution = f.temporalResolution || selected.temporal_resolution || "";
     if (["daily", "hourly"].includes(resolution)) {

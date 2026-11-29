@@ -26,6 +26,13 @@ export default function RootLayout({children}: { children: React.ReactNode }) {
             suppressHydrationWarning
             className={`${outfit.className} min-h-screen max-w-screen bg-[linear-gradient(314deg,#99D3BB_0%,white_100%)] antialiased`}
         >
+        <head>
+            <script
+                dangerouslySetInnerHTML={{
+                    __html: `(function(){try{var t=localStorage.getItem("ecip-theme");var e=document.documentElement;e.classList.toggle("dark",t==="dark");e.dataset.theme=t==="dark"?"dark":"light"}catch(e){}})()`,
+                }}
+            />
+        </head>
         <body className="min-h-full w-full flex flex-col">
         <LocaleProvider>
             <ThemeProvider>
