@@ -29,6 +29,7 @@ export interface ClimateMapPoint {
 /** A future map selection; the endpoint returns all available geographic coverage. */
 export interface FutureClimateMapParams {
     variable: string;
+    geography_type?: GeographyType;
     scenario_family?: string;
     scenario: string;
     /** Omit to include all models. */
@@ -124,6 +125,7 @@ export type MarkazFeatureCollection = import("geojson").FeatureCollection<
 export interface FutureHeatDaysParams {
     /** Heat-day filters use the available maximum-temperature variable. */
     variable: string;
+    geography_type?: GeographyType;
     scenario_family?: string;
     scenario: string;
     model_name?: string;

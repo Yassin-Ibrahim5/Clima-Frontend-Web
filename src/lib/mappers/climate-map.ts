@@ -292,6 +292,7 @@ export const toHistoricalMapParams = (q: MapQuery) => ({
 export function toFutureMapParams(q: MapQuery): FutureClimateMapParams {
     return {
         variable: q.variable,
+        geography_type: q.geography,
         scenario_family: q.scenarioFamily,
         scenario: q.scenario,
         model_name: q.modelName,
@@ -308,6 +309,7 @@ export function toFutureMapParams(q: MapQuery): FutureClimateMapParams {
 export function toHeatParams(q: MapQuery): FutureHeatDaysParams {
     return {
         variable: q.variable,
+        geography_type: q.geography,
         scenario_family: q.scenarioFamily,
         scenario: q.scenario,
         model_name: q.modelName,

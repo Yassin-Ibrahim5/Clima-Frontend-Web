@@ -1,6 +1,6 @@
 "use client";
 
-import {useState, useEffect, useMemo, type FormEvent} from "react";
+import {useState, useEffect, useMemo} from "react";
 import {useMutation} from "@tanstack/react-query";
 import {PageHeader} from "@/components/shared-components/PageHeader";
 import {ActionButton} from "@/components/shared-components/ActionButton";
@@ -13,7 +13,7 @@ import {AlertsPanel} from "@/components/dashboard-components/AlertsPanel";
 import OutlierExplorer from "@/components/dashboard-components/OutlierExplorer";
 import { ErrorNotice } from "@/components/shared-components/QueryStatus";
 import { downloadExport } from "@/lib/api";
-import { useFutureScenarios, useMapPoints } from "@/hooks/use-climate-map";
+import { useClimateMapFilters, useFutureScenarios, useMapPoints } from "@/hooks/use-climate-map";
 import { useProfileReference } from "@/hooks/use-climate-profile";
 import { useRiskLayers } from "@/hooks/use-dashboard";
 import { toExportParams } from "@/lib/mappers/climate-map";
@@ -40,6 +40,36 @@ export default function Dashboard() {
 
     const [filters, setFilters] = useState<DashboardFilters | null>(null);
     const [submitted, setSubmitted] = useState<DashboardFilters | null>(null);
+
+    const monthlyCombos = useMemo(
+        () => combos.filter((combo) => combo.temporal_resolution === "monthly"),
+        [combos],
+    );
+    const selectedScenarioFamily = filters
+        ? monthlyCombos.find((combo) => combo.scenario === filters.scenario)?.scenario_family
+        : undefined;
+    const futureAvailabilityParams = useMemo(() => ({
+        data_type: "future" as const,
+        geography_type: "governorate",
+        variable: filters?.climateMetric || undefined,
+        scenario_family: selectedScenarioFamily,
+        scenario: filters?.scenario || undefined,
+        temporal_resolution: "monthly" as const,
+    }), [filters?.climateMetric, filters?.scenario, selectedScenarioFamily]);
+    const futureAvailability = useClimateMapFilters(
+        futureAvailabilityParams,
+        Boolean(filters?.climateMetric && filters?.scenario && selectedScenarioFamily),
+    );
+    const futureYears = futureAvailability.data?.options.years;
+    const projectionYear = useMemo(() => {
+        if (!filters) return "";
+        if (!futureYears?.length || futureYears.includes(Number(filters.projectionYear))) {
+            return filters.projectionYear;
+        }
+        const replacement = futureYears.includes(2050) ? 2050 : futureYears[0];
+        return replacement === undefined ? "" : String(replacement);
+    }, [filters, futureYears]);
+    const displayedFilters = filters ? { ...filters, projectionYear } : null;
 
     useEffect(() => {
         if (!reference.data || !scenarios.data || filters) return;
@@ -79,8 +109,13 @@ export default function Dashboard() {
     );
 
     const filterConfigs = useMemo(
-        () => buildDashboardFilterConfigs(reference.data, combos),
-        [reference.data, combos]
+        () => buildDashboardFilterConfigs(
+            reference.data,
+            combos,
+            futureYears ?? [],
+            futureAvailability.isPending,
+        ),
+        [reference.data, combos, futureYears, futureAvailability.isPending]
     );
 
     const handleFilterChange =(id: string, value: string | null) =>
@@ -88,7 +123,10 @@ export default function Dashboard() {
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (filters) setSubmitted(filters);
+        if (displayedFilters) {
+            setFilters(displayedFilters);
+            setSubmitted(displayedFilters);
+        }
     };
 
     const exportParams = queries ? toExportParams(queries.future) : null;
@@ -96,10 +134,10 @@ export default function Dashboard() {
         mutationFn: () => downloadExport("csv", exportParams ?? undefined)
     });
     const isFetching = baseline.isFetching || future.isFetching || heat.isFetching;
-    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? baseline.error ?? future.error ?? heat.error;
+    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? futureAvailability.error ?? baseline.error ?? future.error ?? heat.error;
 
     const retry = () => {
-        [reference, scenarios, riskLayers, baseline, future, heat].forEach((q) => q.isError && q.refetch());
+        [reference, scenarios, riskLayers, futureAvailability, baseline, future, heat].forEach((q) => q.isError && q.refetch());
     }
 
     const subtitle = `${reference.data?.governorates.length ?? "—"} Gov | ${
@@ -125,11 +163,12 @@ export default function Dashboard() {
             />
 
             <FilterBar
-                className="mt-7 xl grid-cols-[repeat(5,minmax(0,1fr))_auto]"
+                className="mt-7 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]"
                 filters={filterConfigs}
-                values={filters ?? ({} as Record<string, string>)}
+                values={displayedFilters ?? ({} as Record<string, string>)}
                 onChange={handleFilterChange}
                 onSubmit={handleSubmit}
+                submitDisabled={!displayedFilters || futureAvailability.isPending || !futureYears?.length}
             />
 
             {loadError && <ErrorNotice error={loadError} onRetry={retry} />}

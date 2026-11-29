@@ -46,7 +46,8 @@ export function defaultDashboardFilters(
     combos: FutureScenario[]
 ): DashboardFilters {
     const ranges = yearRangesOf(ref);
-    const scenarios = scenarioOptions(combos);
+    const monthlyCombos = combos.filter((combo) => combo.temporal_resolution === "monthly");
+    const scenarios = scenarioOptions(monthlyCombos);
     return {
         climateMetric: ref.variables.find((v) => v.code === "tmp")?.code ?? ref.variables[0]?.code ?? "",
         scenario: scenarios.find((s) => s.value === "SSP2-4.5")?.value ?? scenarios[0]?.value ?? "",
@@ -58,14 +59,22 @@ export function defaultDashboardFilters(
 
 export function buildDashboardFilterConfigs(
     ref: ProfileReference | undefined,
-    combos: FutureScenario[]
+    combos: FutureScenario[],
+    futureYears: number[] = [],
+    futureYearsLoading = false,
 ): FilterConfig[] {
     const ranges = yearRangesOf(ref);
+    const monthlyCombos = combos.filter((combo) => combo.temporal_resolution === "monthly");
     return [
         { id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref) : [] },
-        { id: "scenario", label: "Scenario", options: scenarioOptions(combos) },
+        { id: "scenario", label: "Scenario", options: scenarioOptions(monthlyCombos) },
         { id: "referenceYear", label: "Reference Year", options: toYearOptions(ranges.historical) },
-        { id: "projectionYear", label: "Projection Year", options: toYearOptions(ranges.future) },
+        {
+            id: "projectionYear",
+            label: "Projection Year",
+            options: futureYears.map((year) => ({ value: String(year), label: String(year) })),
+            disabled: futureYearsLoading || futureYears.length === 0,
+        },
         { id: "month", label: "Month", options: MONTH_OPTIONS },
     ];
 }
@@ -77,7 +86,10 @@ export function toDashboardQueries(f: DashboardFilters, combos: FutureScenario[]
         geography: "governorate" as const,
         month,
         scenario: f.scenario,
-        scenarioFamily: scenarioFamily(combos, f.scenario),
+        scenarioFamily: scenarioFamily(
+            combos.filter((combo) => combo.temporal_resolution === "monthly"),
+            f.scenario,
+        ),
         resolution: "monthly" as const,
     };
     const baseline: MapQuery = {
@@ -105,6 +117,8 @@ export function toDashboardQueries(f: DashboardFilters, combos: FutureScenario[]
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const toneFor = (ratio: number): Tone => (ratio >= 0.66 ? "danger" : ratio >= 0.33 ? "warning" : "success");
+const toneForHeatDays = (days: number): Tone =>
+    days >= ALERT_CRITICAL_DAYS ? "danger" : days >= ALERT_MODERATE_DAYS ? "warning" : "success";
 
 /** Risk layers per sector, most layers first. */
 export function toSectorRisks(layers: RiskLayerSummary[], limit = 6): SectorRisk[] {
@@ -126,11 +140,10 @@ export const countSectors = (layers: RiskLayerSummary[]) =>
  */
 export function toPriorityGovernorates(heat: RawPoint[] | undefined, limit = 6): GovernorateRisk[] {
     const top = [...(heat ?? [])].sort((a, b) => b.value - a.value).slice(0, limit);
-    const max = top[0]?.value ?? 0;
     return top.map((p) => ({
         name: p.name_en,
         risks: Math.round(p.value),
-        tone: toneFor(max > 0 ? p.value / max : 0),
+        tone: toneForHeatDays(p.value),
     }));
 }
 
