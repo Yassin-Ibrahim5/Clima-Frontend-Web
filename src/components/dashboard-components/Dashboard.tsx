@@ -30,8 +30,10 @@ import {
     type DashboardFilters,
 } from "@/lib/mappers/dashboard";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export default function Dashboard() {
+    const {locale, t} = useLocale();
     const reference = useProfileReference();
     const scenarios = useFutureScenarios();
     const riskLayers = useRiskLayers();
@@ -90,11 +92,11 @@ export default function Dashboard() {
 
 
     const layers = useMemo(() => riskLayers.data?.layers ?? [], [riskLayers.data]);
-    const sectors = useMemo(() => toSectorRisks(layers), [layers]);
-    const priority = useMemo(() => toPriorityGovernorates(queries ? heat.data : undefined), [queries, heat.data]);
+    const sectors = useMemo(() => toSectorRisks(layers, 6, locale), [layers, locale]);
+    const priority = useMemo(() => toPriorityGovernorates(queries ? heat.data : undefined, 6, locale), [queries, heat.data, locale]);
     const changes = useMemo(
-        () => (queries ? toClimateChanges(baseline.data, future.data) : []),
-        [queries, baseline.data, future.data]
+        () => (queries ? toClimateChanges(baseline.data, future.data, 4, locale) : []),
+        [queries, baseline.data, future.data, locale]
     );
 
     const alerts = useMemo(
@@ -103,9 +105,9 @@ export default function Dashboard() {
                 year: Number(submitted.projectionYear),
                 month: Number(submitted.month),
                 scenario: submitted.scenario,
-            })
+            }, locale)
                 : [],
-        [submitted, priority]
+        [submitted, priority, locale]
     );
 
     const filterConfigs = useMemo(
@@ -114,8 +116,9 @@ export default function Dashboard() {
             combos,
             futureYears ?? [],
             futureAvailability.isPending,
+            locale,
         ),
-        [reference.data, combos, futureYears, futureAvailability.isPending]
+        [reference.data, combos, futureYears, futureAvailability.isPending, locale]
     );
 
     const handleFilterChange =(id: string, value: string | null) =>
@@ -140,9 +143,11 @@ export default function Dashboard() {
         [reference, scenarios, riskLayers, futureAvailability, baseline, future, heat].forEach((q) => q.isError && q.refetch());
     }
 
-    const subtitle = `${reference.data?.governorates.length ?? "—"} Gov | ${
-        riskLayers.data?.count ?? "—"
-    } Risk Layers | ${riskLayers.data ? countSectors(layers) : "—"} Sectors`;
+    const subtitle = t("{governorates} governorates | {layers} risk layers | {sectors} sectors", {
+        governorates: reference.data?.governorates.length ?? "—",
+        layers: riskLayers.data?.count ?? "—",
+        sectors: riskLayers.data ? countSectors(layers) : "—",
+    });
 
     return (
         <main className="mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">

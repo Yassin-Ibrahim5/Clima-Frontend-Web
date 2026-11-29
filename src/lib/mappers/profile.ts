@@ -1,5 +1,6 @@
 import type {AnnualSeriesPoint, GovernorateProfile, ProfileParams, ProfileReference, YearRange,} from "@/lib/api";
 import type {FilterOption} from "@/components/shared-components/FilterSelect";
+import type {Locale} from "@/lib/i18n/messages";
 import type {
     AnnualTemperature,
     ClimateVariableRow,
@@ -60,11 +61,11 @@ export function toProfileParams(f: ProfileFilters, p: PeriodsState): ProfilePara
 
 // ---- Dropdown options ------------------------------------------------------
 
-export const toGovernorateOptions = (ref: ProfileReference): FilterOption[] =>
-    ref.governorates.map((g) => ({value: g.code, label: g.name_en}));
+export const toGovernorateOptions = (ref: ProfileReference, locale: Locale = "en"): FilterOption[] =>
+    ref.governorates.map((g) => ({value: g.code, label: locale === "ar" ? g.name_ar : locale === "fr" ? g.name_fr || g.name_en : g.name_en}));
 
-export const toVariableOptions = (ref: ProfileReference): FilterOption[] =>
-    ref.variables.map((v) => ({value: v.code, label: v.name_en}));
+export const toVariableOptions = (ref: ProfileReference, locale: Locale = "en"): FilterOption[] =>
+    ref.variables.map((v) => ({value: v.code, label: locale === "ar" ? v.name_ar : locale === "fr" ? v.name_fr || v.name_en : v.name_en}));
 
 export const toScenarioOptions = (ref: ProfileReference): FilterOption[] =>
     ref.scenarios.map((s) => ({value: s, label: s}));

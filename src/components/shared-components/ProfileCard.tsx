@@ -1,6 +1,9 @@
+"use client";
+
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {cn} from "@/lib/utils";
 import {ReactNode, useId} from "react";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const VARIANTS = {
     chart: {
@@ -34,6 +37,7 @@ export function ProfileCard({
                                 titleClassName,
                                 children
                             }: ProfileCardProps) {
+    const {t} = useLocale();
     const titleId = useId();
     const v = VARIANTS[variant];
     return (
@@ -49,10 +53,10 @@ export function ProfileCard({
                     aria-level={2}
                     className={cn("text-xl font-normal leading-8", v.title, titleClassName)}
                 >
-                    {title}
+                    {t(title)}
                 </CardTitle>
                 {description &&
-                    (<CardDescription className={v.description}>{description}</CardDescription>)
+                    (<CardDescription className={v.description}>{t(description)}</CardDescription>)
                 }
             </CardHeader>
             <CardContent className={"px-0"}>{children}</CardContent>

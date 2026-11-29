@@ -1,6 +1,9 @@
+"use client";
+
 import type {SectorRisk} from "@/lib/dashboard-data";
 import {Bar} from "./Bar";
 import {ChartCard} from "@/components/shared-components/ChartCard";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const labelClass = "w-32 shrink-0 sm:w-44";
 
@@ -13,6 +16,7 @@ function buildTicks(max: number): number[] {
 }
 
 export function RiskLayersBySector({sectors}: { sectors: SectorRisk[] }) {
+    const {t} = useLocale();
     const top = sectors.length > 0 ? sectors.reduce((a, b) => (b.layers > a.layers ? b : a)) : undefined;
     const ticks = buildTicks(Math.max(0, ...sectors.map((s) => s.layers)));
     const axisMax = ticks[ticks.length - 1];
@@ -28,7 +32,7 @@ export function RiskLayersBySector({sectors}: { sectors: SectorRisk[] }) {
             }}
         >
             {sectors.length === 0 ? (
-                <p className="py-6 text-sm text-gray-500">No risk layers found.</p>
+                <p className="py-6 text-sm text-gray-500">{t("No risk layers found.")}</p>
             ) : (
                 <>
                     <ul className="flex flex-col gap-3">

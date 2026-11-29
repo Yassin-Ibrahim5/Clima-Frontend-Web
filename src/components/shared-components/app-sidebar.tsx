@@ -18,6 +18,8 @@ import {ACCOUNT_NAV, MAIN_NAV} from "@/lib/climate-data";
 import {usePathname} from "next/navigation";
 import { History as HistoryIcon, ShieldCheck } from "lucide-react";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import {useLocale} from "@/components/shared-components/locale-provider";
+import type {Locale} from "@/lib/i18n/messages";
 
 // override shadcn's default menu-button to match our design
 const navButtonClass = cn(
@@ -34,13 +36,14 @@ interface NavTabProps {
 
 function NavTab({item, active = false}: NavTabProps) {
     const Icon = item.icon;
+    const {t} = useLocale();
     return (
         <SidebarMenuItem className="shrink-0 text-center">
             <SidebarMenuButton isActive={active} className={`${navButtonClass}`}>
                 <Link href={item.href} aria-current={active ? "page" : undefined}
                       className="flex items-center flex-col gap-1">
                     <Icon aria-hidden="true" strokeWidth={1.5}/>
-                    <span className="w-full whitespace-normal text-center leading-tight break-words">{item.label}</span>
+                    <span className="w-full whitespace-normal text-center leading-tight break-words">{t(item.label)}</span>
                 </Link>
             </SidebarMenuButton>
         </SidebarMenuItem>
@@ -50,12 +53,13 @@ function NavTab({item, active = false}: NavTabProps) {
 export function AppSidebar() {
     const pathname = usePathname();
     const { data: user } = useCurrentUser();
+    const {locale, setLocale, t} = useLocale();
     if (pathname === "/login") return null;
 
     return (
         <Sidebar
             collapsible="none"
-            aria-label="Primary"
+            aria-label={t("Primary navigation")}
             className={cn(
                 "fixed inset-x-0 my-6 mx-3 bottom-0 z-30 h-auto w-auto flex-row items-center justify-between gap-2 bg-[#13583B] px-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-white shadow-[0_-4px_16px_rgba(0,0,0,0.15)]",
                 "lg:inset-y-4 lg:left-4 lg:right-auto lg:w-auto lg:flex-col lg:rounded-[15px] lg:py-6 lg:shadow-none"
@@ -110,6 +114,18 @@ export function AppSidebar() {
                         <NavTab key={item.label} item={item} active={pathname === item.href}/>
                     ))}
                 </SidebarMenu>
+                <label className="sr-only" htmlFor="app-language">{t("Language")}</label>
+                <select
+                    id="app-language"
+                    aria-label={t("Language")}
+                    value={locale}
+                    onChange={(event) => setLocale(event.target.value as Locale)}
+                    className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-white/35 bg-white/10 px-1 text-center text-xs font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white lg:mt-1"
+                >
+                    <option className="text-gray-900" value="en">EN</option>
+                    <option className="text-gray-900" value="ar">عربي</option>
+                    <option className="text-gray-900" value="fr">FR</option>
+                </select>
             </SidebarFooter>
         </Sidebar>
     )

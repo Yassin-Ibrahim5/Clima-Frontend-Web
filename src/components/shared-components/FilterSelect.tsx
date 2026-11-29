@@ -7,6 +7,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export interface FilterOption {
   value: string;
@@ -39,6 +40,7 @@ export function FilterSelect({
   triggerClassName,
   contentClassName,
 }: FilterSelectProps) {
+  const {t} = useLocale();
   return (
     <Select
       name={id}
@@ -49,18 +51,18 @@ export function FilterSelect({
       onValueChange={(v: string | null) => onValueChange(id, v ?? "")}
     >
       <SelectTrigger
-        aria-label={label}
+        aria-label={t(label)}
         className={cn(
           "h-10 w-full rounded-2xl border-gray-500 bg-gray-50 px-3 py-2 text-xs text-gray-950 shadow-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 data-[size=default]:h-10 data-placeholder:text-gray-950 dark:bg-gray-50 dark:hover:bg-gray-50",
           triggerClassName,
         )}
       >
-        <SelectValue placeholder={label} />
+        <SelectValue placeholder={t(label)} />
       </SelectTrigger>
       <SelectContent className={contentClassName}>
         {options.map((opt) => (
           <SelectItem key={opt.value} value={opt.value}>
-            {opt.label}
+            {t(opt.label)}
           </SelectItem>
         ))}
       </SelectContent>

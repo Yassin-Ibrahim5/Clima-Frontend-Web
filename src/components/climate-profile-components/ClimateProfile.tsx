@@ -20,6 +20,7 @@ import {MapLegend} from "@/components/shared-components/MapLegend";
 import {downloadGovernorateProfile, type ProfileParams} from "@/lib/api";
 import {ANNUAL_SERIES, MONTHLY_SERIES} from "@/lib/climate-profile-data";
 import {useGovernorateProfile, useProfileReference} from "@/hooks/use-climate-profile";
+import {useLocale} from "@/components/shared-components/locale-provider";
 import {
     buildAnalyticsSummary,
     DEFAULT_PERIODS,
@@ -50,6 +51,7 @@ const MarkazClimateLeafletMap = dynamic(
 );
 
 export default function ClimateProfile() {
+    const {t, locale} = useLocale();
     const reference = useProfileReference();
     const years = useYearRanges();
 
@@ -72,7 +74,13 @@ export default function ClimateProfile() {
     const referenceValue = data?.selected_summary.baseline_value ?? null;
     const projectedValue = data?.selected_summary.future_value ?? null;
     const mapValue = mapPeriod === "reference" ? referenceValue : projectedValue;
-    const mapPeriodLabel = mapPeriod === "reference" ? "Reference" : "Projected";
+    const mapPeriodLabel = mapPeriod === "reference" ? t("Reference") : t("Projected");
+    const variableName = data
+        ? locale === "ar" ? data.variable.name_ar : locale === "fr" ? data.variable.name_fr || data.variable.name_en : data.variable.name_en
+        : "";
+    const governorateName = data
+        ? locale === "ar" ? data.governorate.name_ar : locale === "fr" ? data.governorate.name_fr || data.governorate.name_en : data.governorate.name_en
+        : "";
     const mapYearRange = mapPeriod === "reference"
         ? `${data?.baseline_period.start ?? "—"}–${data?.baseline_period.end ?? "—"}`
         : `${data?.future_period.start ?? "—"}–${data?.future_period.end ?? "—"}`;
@@ -101,17 +109,17 @@ export default function ClimateProfile() {
             {
                 id: "governorate",
                 label: "Governorate",
-                options: reference.data ? toGovernorateOptions(reference.data) : []
+                options: reference.data ? toGovernorateOptions(reference.data, locale) : []
             },
             {
                 id: "climateMetric",
                 label: "Climate Metric",
-                options: reference.data ? toVariableOptions(reference.data) : [],
+                options: reference.data ? toVariableOptions(reference.data, locale) : [],
                 contentClassName: "min-w-[min(30rem,calc(100vw-2rem))]",
             },
             {id: "scenario", label: "Scenario", options: reference.data ? toScenarioOptions(reference.data) : []},
         ],
-        [reference.data]
+        [reference.data, locale]
     );
 
     const historicalYears = useMemo(
@@ -140,7 +148,7 @@ export default function ClimateProfile() {
             (params.baseline_start ?? 0) > (params.baseline_end ?? 0) ||
             (params.future_start ?? 0) > (params.future_end ?? 0)
         ) {
-            setFormError("A period's start year cannot be greater than its end year.");
+            setFormError(t("A period's start year cannot be greater than its end year."));
             return;
         }
 
@@ -226,10 +234,10 @@ export default function ClimateProfile() {
 
             {data && view && (
                 <div className={cn("mt-8 flex flex-col gap-8 transition-opacity", profile.isFetching && "opacity-60")}>
-                    <section className="grid gap-6" aria-label="Reference versus projected climate analytics">
-                        <h2 className="text-xl font-normal leading-8 text-foreground">Reference vs Projected Analytics</h2>
+                    <section className="grid gap-6" aria-label={t("Reference versus projected climate analytics")}>
+                        <h2 className="text-xl font-normal leading-8 text-foreground">{t("Reference vs Projected Analytics")}</h2>
                         <div className="grid gap-6 lg:grid-cols-[628fr_519fr]">
-                            <ProfileCard title={`Average ${submitted?.variable} per month`} description={PERIOD_SUBTITLE}>
+                            <ProfileCard title={t("Average {variable} per month", {variable: variableName})} description={PERIOD_SUBTITLE}>
                                 <TemperatureLineChart data={view.monthly} xKey="month" series={MONTHLY_SERIES}/>
                             </ProfileCard>
                             <AnalyticsCard summary={view.summary} seasons={view.seasons}/>
@@ -245,15 +253,15 @@ export default function ClimateProfile() {
                         </ProfileCard>
                     </section>
 
-                    <section className="grid gap-6" aria-label="Governorate climate map by Markaz">
+                    <section className="grid gap-6" aria-label={t("Governorate climate map by Markaz")}>
                         <div className="flex flex-wrap items-end justify-between gap-4">
                             <div>
-                                <h2 className="text-xl font-normal leading-8 text-foreground">Climate map by Markaz</h2>
+                                <h2 className="text-xl font-normal leading-8 text-foreground">{t("Climate map by Markaz")}</h2>
                                 <p className="mt-1 text-sm text-muted-foreground">
-                                    Governorate-wide {data.variable.name_en} averages for {data.governorate.name_en}, shown with Markaz boundaries.
+                                    {t("Governorate-wide {variable} averages for {governorate}, shown with Markaz boundaries.", {variable: variableName, governorate: governorateName})}
                             </p>
                             </div>
-                            <div className="inline-flex rounded-xl border border-gray-300 bg-gray-50 p-1" role="group" aria-label="Climate map period">
+                            <div className="inline-flex rounded-xl border border-gray-300 bg-gray-50 p-1" role="group" aria-label={t("Climate map period")}>
                                 {(["reference", "projected"] as const).map((period) => (
                                     <button
                                         key={period}
@@ -267,24 +275,24 @@ export default function ClimateProfile() {
                                                 : "text-gray-700 hover:bg-white",
                                         )}
                                     >
-                                        {period === "reference" ? "Reference" : "Projected"}
+                                        {period === "reference" ? t("Reference") : t("Projected")}
                                     </button>
                                 ))}
                             </div>
                         </div>
-                        {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">Loading Markaz boundaries…</p>}
+                        {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">{t("Loading Markaz boundaries…")}</p>}
                         {markazShapes.data && (
                             <ProfileCard
                                 title={`${mapPeriodLabel} · ${mapYearRange}`}
-                                description={`${data.governorate.name_en} · ${data.variable.unit}${mapPeriod === "projected" ? ` · ${data.scenario}` : ""}`}
+                                description={`${governorateName} · ${data.variable.unit}${mapPeriod === "projected" ? ` · ${data.scenario}` : ""}`}
                             >
                                 <div className="relative isolate h-105 overflow-hidden rounded-xl bg-[#e8eee5]">
                                     <MarkazClimateLeafletMap points={[]} basemaps={["osm"]} hasVisibleLayers={false} markazShapes={markazShapes.data} markazValue={mapValue} markazUnit={data.variable.unit} colorFor={climateScale.colorFor} />
-                                    {(mapValue == null || !Number.isFinite(mapValue)) && <p className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-3 py-2 text-xs">No climate data for this period.</p>}
+                                    {(mapValue == null || !Number.isFinite(mapValue)) && <p className="absolute bottom-3 left-3 z-[1000] rounded-lg bg-white/90 px-3 py-2 text-xs">{t("No climate data for this period.")}</p>}
                                 </div>
                             </ProfileCard>
                         )}
-                        {climateScale.legend.length > 0 && <MapLegend title={`Reference / Projected scale · ${data.variable.unit}`} items={[
+                        {climateScale.legend.length > 0 && <MapLegend title={t("Reference / Projected scale · {unit}", {unit: data.variable.unit})} items={[
                             ...climateScale.legend,
                             {label: "No data", range: "No profile value for this period", swatchColor: "#9CA3AF"},
                         ]} />}
@@ -292,14 +300,14 @@ export default function ClimateProfile() {
 
                 </div>)}
             {submitted && (
-                <section className="mt-8 grid gap-5" aria-label="Risk map by Markaz">
+                <section className="mt-8 grid gap-5" aria-label={t("Risk map by Markaz")}>
                     <div>
-                        <h2 className="text-xl font-normal leading-8 text-foreground">Risk map by district</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">Risk values remain raster based, with Markaz boundaries for district context.</p>
+                        <h2 className="text-xl font-normal leading-8 text-foreground">{t("Risk map by district")}</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">{t("Risk values remain raster based, with Markaz boundaries for district context.")}</p>
                     </div>
                     {markazShapes.isError && <ErrorNotice error={markazShapes.error} onRetry={() => void markazShapes.refetch()} />}
                     {markazShapes.data && <ProfileRiskMap shapes={markazShapes.data} governorateCode={submitted.governorate} />}
-                    {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">Loading Markaz boundaries…</p>}
+                    {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">{t("Loading Markaz boundaries…")}</p>}
                 </section>
             )}
         </main>

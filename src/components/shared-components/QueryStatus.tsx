@@ -1,7 +1,11 @@
+"use client";
+
 import { ApiError } from "@/lib/api";
 import { ActionButton } from "./ActionButton";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+    const {t} = useLocale();
     const message =
         error instanceof ApiError || error instanceof Error
             ? error.message
@@ -12,7 +16,7 @@ export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () =
             role="alert"
             className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-300 bg-red-50 px-5 py-4 text-sm text-red-900"
         >
-            <span>{message}</span>
+            <span>{t(message)}</span>
             {onRetry && (
                 <ActionButton type="button" variant="outline" onClick={onRetry}>
                     Try again

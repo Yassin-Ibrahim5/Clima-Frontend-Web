@@ -12,6 +12,7 @@ interface RiskLayerNames {
   sector_code: string;
   sector_name_ar: string;
   sector_name_en: string;
+  sector_name_fr?: string;
   subsector_code: string;
   subsector_name_ar: string;
   subsector_name_en: string;

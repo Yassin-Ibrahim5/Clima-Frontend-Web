@@ -28,6 +28,7 @@ import {
     type MapLayer,
     type MapQuery,
 } from "@/lib/mappers/climate-map";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const ClimateMap = dynamic(
     () => import("@/components/climate-map-components/ClimateMap").then((m) => m.ClimateMap),
@@ -35,6 +36,7 @@ const ClimateMap = dynamic(
 )
 
 export default function InteractiveClimateMap() {
+    const {t, locale} = useLocale();
     const geo = useGeography();
     const shapes = useGovernorateShapes();
 
@@ -71,16 +73,16 @@ export default function InteractiveClimateMap() {
 
     const points = useMemo(() => {
         const historical = [
-            ...(govQuery ? toMapPoints(govMap.data, geo.coords.governorate, "governorate") : []),
-            ...(areaQuery ? toMapPoints(areaMap.data, geo.coords.protected_area, "protected_area") : []),
+            ...(govQuery ? toMapPoints(govMap.data, geo.coords.governorate, "governorate", locale) : []),
+            ...(areaQuery ? toMapPoints(areaMap.data, geo.coords.protected_area, "protected_area", locale) : []),
         ];
         const projected = climateQuery
-            ? toMapPoints(climateMap.data, geo.coords, "governorate").filter((point) =>
+            ? toMapPoints(climateMap.data, geo.coords, "governorate", locale).filter((point) =>
                 point.geography === "governorate" ? showGovernorates : showProtected
             )
             : [];
         return [...historical, ...projected];
-    }, [govQuery, areaQuery, climateQuery, govMap.data, areaMap.data, climateMap.data, geo.coords, showGovernorates, showProtected]);
+    }, [govQuery, areaQuery, climateQuery, govMap.data, areaMap.data, climateMap.data, geo.coords, showGovernorates, showProtected, locale]);
     const unit = points[0]?.unit ?? "";
     const scale = useMemo(() => buildScale(points.map((point) => point.value), unit), [points, unit]);
 
@@ -103,8 +105,8 @@ export default function InteractiveClimateMap() {
 
     const filterCatalog = cascade.isFetching || cascade.isError ? undefined : cascade.data;
     const filterConfigs = useMemo(
-        () => buildFilterConfigs(filters, filterCatalog),
-        [filters, filterCatalog]
+        () => buildFilterConfigs(filters, filterCatalog, locale),
+        [filters, filterCatalog, locale]
     );
     const displayFilters = useMemo(() => ({
         ...filters,
@@ -162,16 +164,16 @@ export default function InteractiveClimateMap() {
                 submitDisabled={!canSubmit}
             />
 
-            {cascade.isPending && <p className="mt-3 text-sm text-gray-600" role="status">Loading climate filters…</p>}
-            {cascade.isFetching && !cascade.isPending && <p className="mt-3 text-sm text-gray-600" role="status">Updating available climate filters…</p>}
-            {cascadeOptionsEmpty && <p className="mt-3 text-sm text-gray-600" role="status">No climate catalog options are available.</p>}
+            {cascade.isPending && <p className="mt-3 text-sm text-gray-600" role="status">{t("Loading climate filters…")}</p>}
+            {cascade.isFetching && !cascade.isPending && <p className="mt-3 text-sm text-gray-600" role="status">{t("Updating available climate filters…")}</p>}
+            {cascadeOptionsEmpty && <p className="mt-3 text-sm text-gray-600" role="status">{t("No climate catalog options are available.")}</p>}
             {submitMessage && <p className="mt-3 text-sm text-amber-800" role="status">{submitMessage}</p>}
 
             {loadError && <ErrorNotice error={loadError} onRetry={retry} />}
             {exportData.isError && <ErrorNotice error={exportData.error} />}
 
             <div className="mt-8 flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-8">
-                <section className="min-w-0 flex-1" aria-label="Climate Map">
+                <section className="min-w-0 flex-1" aria-label={t("Climate Map")}>
                     <div className="relative isolate aspect-800/555 min-h-80 w-full overflow-hidden rounded-2xl bg-black">
                         <ClimateMap
                             points={points}

@@ -12,6 +12,7 @@ import type {
 } from "@/lib/api/types";
 import { Check, Upload, Loader2, AlertTriangle, Info, FileWarning, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { RoleGate } from "@/components/shared-components/role-gate";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 /* ── label maps ────────────────────────────────────────────────────── */
 const TARGETS: Record<string, string> = {
@@ -79,8 +80,9 @@ type Stage = "upload" | "review" | "done";
 const STEP_LABELS = ["Upload", "Review", "Import"] as const;
 
 function Stepper({ current }: { current: number }) {
+  const {t} = useLocale();
   return (
-    <ol className="flex items-center mb-6" aria-label="Import steps">
+    <ol className="flex items-center mb-6" aria-label={t("Import steps")}>
       {STEP_LABELS.map((label, i) => {
         const stepNum = i + 1;
         const isDone = stepNum < current;
@@ -107,7 +109,7 @@ function Stepper({ current }: { current: number }) {
               {isDone ? <Check className="size-3.5" /> : stepNum}
             </span>
             <span className={isDone || isNow ? "font-semibold text-gray-900" : "text-gray-400"}>
-              {label}
+              {t(label)}
             </span>
           </li>
         );
@@ -118,6 +120,7 @@ function Stepper({ current }: { current: number }) {
 
 /* ── main page ─────────────────────────────────────────────────────── */
 function NetcdfUploadContent() {
+  const {t} = useLocale();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // state
@@ -168,7 +171,7 @@ function NetcdfUploadContent() {
     setDraftRows([]);
     setPreviewRowCount(0);
     setReviewPage(0);
-    setBusyText("Preparing row preview…");
+    setBusyText(t("Preparing row preview…"));
     try {
       const body = {
         ...buildOptions(data.filename),
@@ -183,20 +186,20 @@ function NetcdfUploadContent() {
         setDraftRows(rows.map((values, index) => ({ id: index + 1, values, originalValues: { ...values } })));
         setPreviewRowCount(r.preview_row_count ?? rows.length);
       } else {
-        setErrorText("No preview results returned");
+        setErrorText(t("No preview results returned"));
       }
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "File analysis failed");
+      setErrorText(e instanceof Error ? t(e.message) : t("File analysis failed"));
     } finally {
       setBusyText(null);
     }
-  }, [buildOptions]);
+  }, [buildOptions, t]);
 
   /* ── 1) upload ──────────────────────────────────────────────────── */
   const handleFile = useCallback(async (file: File | undefined) => {
     if (!file) return;
     setErrorText(null);
-    setBusyText("Uploading file…");
+    setBusyText(t("Uploading file…"));
     try {
       const data = await uploadNetcdf(file);
       setUploadData(data);
@@ -206,14 +209,14 @@ function NetcdfUploadContent() {
       await runPreviewWith(data);
     } catch (e) {
       setBusyText(null);
-      setErrorText(e instanceof Error ? e.message : "File upload failed");
+      setErrorText(e instanceof Error ? t(e.message) : t("File upload failed"));
     }
-  }, [runPreviewWith]);
+  }, [runPreviewWith, t]);
 
   const runPreview = async (overrides: PreviewOverrides = {}) => {
     if (!uploadData) return;
     setErrorText(null);
-    setBusyText("Preparing row preview…");
+    setBusyText(t("Preparing row preview…"));
     setPreviewResult(null);
     setDraftRows([]);
     setPreviewRowCount(0);
@@ -232,9 +235,9 @@ function NetcdfUploadContent() {
         setDraftRows(rows.map((values, index) => ({ id: index + 1, values, originalValues: { ...values } })));
         setPreviewRowCount(r.preview_row_count ?? rows.length);
       }
-      else setErrorText("No preview results returned");
+      else setErrorText(t("No preview results returned"));
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "File analysis failed");
+      setErrorText(e instanceof Error ? t(e.message) : t("File analysis failed"));
     } finally {
       setBusyText(null);
     }
@@ -259,7 +262,7 @@ function NetcdfUploadContent() {
         : [];
     });
     setErrorText(null);
-    setBusyText("Importing…");
+    setBusyText(t("Importing…"));
     try {
       const body = {
         ...buildOptions(uploadData.filename),
@@ -269,12 +272,12 @@ function NetcdfUploadContent() {
       };
       const resp = await importNetcdf(body);
       const r = resp.results?.[0];
-      if (!r) throw new Error("Import failed");
-      if (r.status === "error") throw new Error(r.error || "Import failed");
+      if (!r) throw new Error(t("Import failed"));
+      if (r.status === "error") throw new Error(t(r.error || "Import failed"));
       setDoneResult(r);
       setStage("done");
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "Import failed");
+      setErrorText(e instanceof Error ? t(e.message) : t("Import failed"));
     } finally {
       setBusyText(null);
     }
@@ -319,10 +322,10 @@ function NetcdfUploadContent() {
   return (
     <div className="mx-auto w-full max-w-[880px] px-5 py-8 pb-16 font-sans">
       <h1 className="text-3xl font-semibold leading-tight text-gray-900 mb-1.5">
-        Climate Data Import
+        {t("Climate Data Import")}
       </h1>
       <p className="text-gray-500 mb-7">
-        Upload a NetCDF file, review what will be saved, then confirm the import.
+        {t("Upload a NetCDF file, review what will be saved, then confirm the import.")}
       </p>
 
       <Stepper current={currentStep} />
@@ -330,12 +333,12 @@ function NetcdfUploadContent() {
       {busyText && (
         <div className="flex items-center gap-2.5 text-gray-500 py-1.5 mb-3">
           <Loader2 className="size-[18px] animate-spin text-emerald-600" />
-          {busyText}
+          {t(busyText)}
         </div>
       )}
       {errorText && (
         <div className="rounded-lg px-3.5 py-2.5 mb-3 text-sm bg-red-50 text-red-700 border border-red-200">
-          {errorText}
+          {t(errorText)}
         </div>
       )}
 
@@ -362,7 +365,7 @@ function NetcdfUploadContent() {
             />
             <Upload className="mx-auto size-8 mb-3 text-gray-400" />
             <strong className="block text-gray-900 text-base mb-1">
-              Drag a NetCDF file here or click to browse
+              {t("Drag a NetCDF file here or click to browse")}
             </strong>
             <span className="inline-block text-sm">
               .nc &nbsp; .nc4 &nbsp; .cdf
@@ -405,25 +408,25 @@ function NetcdfUploadContent() {
                 onClick={reset}
                 className="text-sm border border-gray-200 rounded-lg px-4 py-2 hover:bg-gray-50 transition-colors"
               >
-                Upload another file
+              {t("Upload another file")}
               </button>
             </div>
           </section>
 
           {/* Preview card */}
           <section className="bg-white border border-gray-200 rounded-xl p-6 mb-4">
-            <h2 className="text-lg font-semibold mb-3.5">What will be imported</h2>
+            <h2 className="text-lg font-semibold mb-3.5">{t("What will be imported")}</h2>
 
             {/* Preview body */}
             {!previewResult && !busyText && (
               <div className="flex items-center gap-2.5 text-gray-500 py-1.5">
                 <Loader2 className="size-[18px] animate-spin text-emerald-600" />
-                Analyzing file…
+                {t("Analyzing file…")}
               </div>
             )}
             {previewResult && previewResult.status === "error" && (
               <div className="rounded-lg px-3.5 py-2.5 text-sm bg-red-50 text-red-700">
-                {previewResult.error || "Failed to analyze file"}
+                {t(previewResult.error || "Failed to analyze file")}
               </div>
             )}
             {previewResult && previewResult.status !== "error" && (
@@ -444,11 +447,11 @@ function NetcdfUploadContent() {
             {/* Import options */}
             <details className="mt-4.5 border-t border-gray-100 pt-3.5">
               <summary className="cursor-pointer font-medium text-gray-700 select-none">
-                Import options
+                {t("Import options")}
               </summary>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-3.5">
                 <label className="block text-sm text-gray-500">
-                  Data type
+                  {t("Data type")}
                   <select
                     value={optTarget}
                     onChange={(e) => {
@@ -458,13 +461,13 @@ function NetcdfUploadContent() {
                     }}
                     className="block w-full mt-1 px-2.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 text-sm"
                   >
-                    <option value="">Auto-detect (from file)</option>
-                    <option value="future">Future (Scenario)</option>
-                    <option value="historical">Historical</option>
+                    <option value="">{t("Auto-detect (from file)")}</option>
+                    <option value="future">{t("Future (Scenario)")}</option>
+                    <option value="historical">{t("Historical")}</option>
                   </select>
                 </label>
                 <label className="block text-sm text-gray-500">
-                  Temporal resolution
+                  {t("Temporal resolution")}
                   <select
                     value={optRes}
                     onChange={(e) => {
@@ -474,20 +477,20 @@ function NetcdfUploadContent() {
                     }}
                     className="block w-full mt-1 px-2.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-900 text-sm"
                   >
-                    <option value="auto">Auto-detect (from file)</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="daily">Daily (future only)</option>
-                    <option value="hourly">Hourly (future only)</option>
+                    <option value="auto">{t("Auto-detect (from file)")}</option>
+                    <option value="monthly">{t("Monthly")}</option>
+                    <option value="daily">{t("Daily (future only)")}</option>
+                    <option value="hourly">{t("Hourly (future only)")}</option>
                   </select>
                 </label>
               </div>
               {optTarget === "historical" && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-3.5">
                   <label className="block text-sm text-gray-500">
-                    Source
+                    {t("Source")}
                     <input
                       type="text"
-                      placeholder="e.g. ERA5"
+                      placeholder={t("e.g. ERA5")}
                       value={optSource}
                       onChange={(e) => setOptSource(e.target.value)}
                       onBlur={() => runPreview()}
@@ -495,10 +498,10 @@ function NetcdfUploadContent() {
                     />
                   </label>
                   <label className="block text-sm text-gray-500">
-                    Data mode
+                    {t("Data mode")}
                     <input
                       type="text"
-                      placeholder="e.g. reanalysis"
+                      placeholder={t("e.g. reanalysis")}
                       value={optMode}
                       onChange={(e) => setOptMode(e.target.value)}
                       onBlur={() => runPreview()}
@@ -519,7 +522,7 @@ function NetcdfUploadContent() {
                     }}
                     className="accent-emerald-600"
                   />
-                  Replace existing data for the same variable and period
+                  {t("Replace existing data for the same variable and period")}
                 </label>
                 <label className="flex items-center gap-2 text-sm text-gray-900 cursor-pointer">
                   <input
@@ -528,7 +531,7 @@ function NetcdfUploadContent() {
                     onChange={(e) => setOptDelete(e.target.checked)}
                     className="accent-emerald-600"
                   />
-                  Delete file from server after import
+                  {t("Delete file from server after import")}
                 </label>
               </div>
             </details>
@@ -541,11 +544,11 @@ function NetcdfUploadContent() {
                 onClick={doImport}
                 className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg px-5 py-2.5 text-sm transition-colors"
               >
-                {busyText === "Importing…" ? "Importing…" : `Import ${fmt(draftRows.length)} rows to database`}
+                {busyText === t("Importing…") ? t("Importing…") : t("Import {count} rows to database", {count: fmt(draftRows.length)})}
               </button>
               {hasInvalidRows && (
                 <span className="self-center text-sm text-amber-700">
-                  Correct the highlighted date, hour, and value cells before importing.
+                  {t("Correct the highlighted date, hour, and value cells before importing.")}
                 </span>
               )}
             </div>
@@ -556,9 +559,9 @@ function NetcdfUploadContent() {
       {/* ── Stage 3: Done ────────────────────────────────────────── */}
       {stage === "done" && doneResult && (
         <section className="bg-white border border-gray-200 rounded-xl p-6 mb-4">
-          <h2 className="text-lg font-semibold mb-3">Import complete</h2>
+          <h2 className="text-lg font-semibold mb-3">{t("Import complete")}</h2>
           <div className="text-4xl font-semibold tabular-nums leading-tight mb-2">
-            {fmt(doneResult.rows_processed)} <span className="text-base font-normal text-gray-500">rows</span>
+            {fmt(doneResult.rows_processed)} <span className="text-base font-normal text-gray-500">{t("rows")}</span>
           </div>
           <p className="text-sm text-gray-700 mb-3">
             {doneResult.variables?.map((v) => v.code).join(", ")} ·{" "}
@@ -569,15 +572,15 @@ function NetcdfUploadContent() {
           {/* warnings / notes */}
           {Object.entries(doneResult.governorates_without_data || {}).map(([code, govs]) => (
             <Note key={code} variant="warn">
-              No data for variable {code} in: {(govs as string[]).join(", ")}
+              {t("No data for variable {code} in: {governorates}", {code, governorates: (govs as string[]).join(", ")})}
             </Note>
           ))}
           {doneResult.incomplete_periods_dropped > 0 && (
             <Note variant="info">
-              {fmt(doneResult.incomplete_periods_dropped)} incomplete periods were dropped.
+              {t("{count} incomplete periods were dropped.", {count: fmt(doneResult.incomplete_periods_dropped)})}
             </Note>
           )}
-          {optDelete && <Note variant="info">File deleted from server.</Note>}
+          {optDelete && <Note variant="info">{t("File deleted from server.")}</Note>}
 
           <div className="mt-5">
             <button
@@ -585,7 +588,7 @@ function NetcdfUploadContent() {
               onClick={reset}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg px-5 py-2.5 text-sm transition-colors"
             >
-              Import another file
+              {t("Import another file")}
             </button>
           </div>
         </section>
@@ -611,6 +614,7 @@ function DraftRowsTable({
   onPageChange: (page: number) => void;
   onRowsChange: React.Dispatch<React.SetStateAction<ReviewRow[]>>;
 }) {
+  const {t} = useLocale();
   const pageCount = Math.max(1, Math.ceil(rows.length / REVIEW_PAGE_SIZE));
   const start = page * REVIEW_PAGE_SIZE;
   const visibleRows = rows.slice(start, start + REVIEW_PAGE_SIZE);
@@ -631,23 +635,23 @@ function DraftRowsTable({
   };
 
   return (
-    <section className="mt-5 border-t border-gray-100 pt-4" aria-label="Rows to import">
+    <section className="mt-5 border-t border-gray-100 pt-4" aria-label={t("Rows to import")}>
       <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
         <div>
-          <h3 className="font-semibold text-gray-900">Rows to import</h3>
+          <h3 className="font-semibold text-gray-900">{t("Rows to import")}</h3>
           <p className="text-sm text-gray-500 mt-0.5">
-            Edit the available date, hour, and value fields, or remove a row before importing.
+            {t("Edit the available date, hour, and value fields, or remove a row before importing.")}
           </p>
         </div>
         <div className="text-sm text-gray-600 tabular-nums" aria-live="polite">
-          {fmt(rows.length)} of {fmt(initialCount)} rows selected
-          {removedCount > 0 && <span className="text-amber-700"> · {fmt(removedCount)} removed</span>}
+          {t("{selected} of {total} rows selected", {selected: fmt(rows.length), total: fmt(initialCount)})}
+          {removedCount > 0 && <span className="text-amber-700"> · {t("{count} removed", {count: fmt(removedCount)})}</span>}
         </div>
       </div>
 
       {rows.length === 0 ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
-          No rows are selected. Keep at least one row to continue.
+          {t("No rows are selected. Keep at least one row to continue.")}
         </div>
       ) : (
         <>
@@ -658,10 +662,10 @@ function DraftRowsTable({
                   <th className="sticky left-0 bg-gray-50 px-2.5 py-2 text-start font-semibold border-b border-gray-200">#</th>
                   {columns.map((column) => (
                     <th key={column} className="px-2.5 py-2 text-start font-semibold whitespace-nowrap border-b border-gray-200">
-                      {fieldLabel(column)}
+                      {t(fieldLabel(column))}
                     </th>
                   ))}
-                  <th className="sticky right-0 bg-gray-50 px-2.5 py-2 border-b border-gray-200" aria-label="Remove row" />
+                  <th className="sticky right-0 bg-gray-50 px-2.5 py-2 border-b border-gray-200" aria-label={t("Remove row")} />
                 </tr>
               </thead>
               <tbody>
@@ -686,7 +690,7 @@ function DraftRowsTable({
                               max={column === "month" ? 12 : column === "day" ? 31 : column === "hour" ? 23 : undefined}
                               value={value ?? ""}
                               onChange={(event) => updateCell(row.id, column, event.target.value)}
-                              aria-label={`${fieldLabel(column)} for row ${start + index + 1}`}
+                              aria-label={t("{field} for row {row}", {field: t(fieldLabel(column)), row: start + index + 1})}
                               className={`w-24 rounded-md border bg-white px-2 py-1.5 text-gray-900 focus:outline-none focus:ring-1 ${invalid ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-200 focus:border-emerald-600 focus:ring-emerald-600"}`}
                             />
                           ) : (
@@ -701,8 +705,8 @@ function DraftRowsTable({
                       <button
                         type="button"
                         onClick={() => removeRow(row.id)}
-                        aria-label={`Remove row ${start + index + 1}`}
-                        title="Remove row"
+                        aria-label={t("Remove row {row}", {row: start + index + 1})}
+                        title={t("Remove row")}
                         className="grid size-8 place-items-center rounded-md text-gray-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                       >
                         <Trash2 className="size-4" />
@@ -716,14 +720,14 @@ function DraftRowsTable({
 
           <div className="mt-2.5 flex items-center justify-between gap-3 text-sm text-gray-600">
             <span>
-              Showing {fmt(start + 1)}–{fmt(Math.min(start + REVIEW_PAGE_SIZE, rows.length))} of {fmt(rows.length)}
+              {t("Showing {first}–{last} of {total}", {first: fmt(start + 1), last: fmt(Math.min(start + REVIEW_PAGE_SIZE, rows.length)), total: fmt(rows.length)})}
             </span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={page <= 0}
                 onClick={() => onPageChange(page - 1)}
-                aria-label="Previous page"
+                aria-label={t("Previous page")}
                 className="grid size-8 place-items-center rounded-md border border-gray-200 disabled:opacity-40"
               >
                 <ChevronLeft className="size-4" />
@@ -733,7 +737,7 @@ function DraftRowsTable({
                 type="button"
                 disabled={page >= pageCount - 1}
                 onClick={() => onPageChange(page + 1)}
-                aria-label="Next page"
+                aria-label={t("Next page")}
                 className="grid size-8 place-items-center rounded-md border border-gray-200 disabled:opacity-40"
               >
                 <ChevronRight className="size-4" />
@@ -748,6 +752,7 @@ function DraftRowsTable({
 
 /* ── Preview body sub-component ───────────────────────────────────── */
 function PreviewBody({ result: r }: { result: ImportNetcdfFileResult }) {
+  const {t} = useLocale();
   const m = r.metadata_used || ({} as ImportNetcdfFileResult["metadata_used"]);
   const years = r.years || [];
   const yearText = years.length > 1 ? `${years[0]} – ${years[years.length - 1]}` : String(years[0] ?? "—");
@@ -756,30 +761,30 @@ function PreviewBody({ result: r }: { result: ImportNetcdfFileResult }) {
     <>
       {/* Metadata grid */}
       <dl className="grid grid-cols-[max-content_1fr] gap-x-5 gap-y-1.5 mb-4 text-sm">
-        <dt className="text-gray-500">Data type</dt>
-        <dd className="font-medium">{TARGETS[r.target] || r.target}</dd>
+        <dt className="text-gray-500">{t("Data type")}</dt>
+        <dd className="font-medium">{t(TARGETS[r.target] || r.target)}</dd>
 
-        <dt className="text-gray-500">Years</dt>
+        <dt className="text-gray-500">{t("Years")}</dt>
         <dd className="font-medium">{yearText}</dd>
 
-        <dt className="text-gray-500">Resolution</dt>
-        <dd className="font-medium">{RES[r.resolution] || r.resolution}</dd>
+        <dt className="text-gray-500">{t("Resolution")}</dt>
+        <dd className="font-medium">{t(RES[r.resolution] || r.resolution)}</dd>
 
         {r.target === "future" && (
           <>
-            <dt className="text-gray-500">Scenario</dt>
+            <dt className="text-gray-500">{t("Scenario")}</dt>
             <dd className="font-medium">{m.scenario || "—"}</dd>
-            <dt className="text-gray-500">Model</dt>
+            <dt className="text-gray-500">{t("Model")}</dt>
             <dd className="font-medium">
               {m.model_name || "—"} · {m.ensemble_member || "—"}
             </dd>
           </>
         )}
 
-        <dt className="text-gray-500">Source</dt>
+        <dt className="text-gray-500">{t("Source")}</dt>
         <dd className="font-medium">{m.source || "—"}</dd>
 
-        <dt className="text-gray-500">Governorates</dt>
+        <dt className="text-gray-500">{t("Governorates")}</dt>
         <dd className="font-medium">{fmt(r.governorates_used)}</dd>
       </dl>
 
@@ -789,10 +794,10 @@ function PreviewBody({ result: r }: { result: ImportNetcdfFileResult }) {
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="text-gray-500 font-medium">
-                <th className="text-start px-3 py-2.5 border-b border-gray-100">File variable</th>
-                <th className="text-start px-3 py-2.5 border-b border-gray-100">Saved as</th>
-                <th className="text-start px-3 py-2.5 border-b border-gray-100">Unit</th>
-                <th className="text-start px-3 py-2.5 border-b border-gray-100">Aggregation</th>
+                <th className="text-start px-3 py-2.5 border-b border-gray-100">{t("File variable")}</th>
+                <th className="text-start px-3 py-2.5 border-b border-gray-100">{t("Saved as")}</th>
+                <th className="text-start px-3 py-2.5 border-b border-gray-100">{t("Unit")}</th>
+                <th className="text-start px-3 py-2.5 border-b border-gray-100">{t("Aggregation")}</th>
               </tr>
             </thead>
             <tbody>
@@ -811,6 +816,7 @@ function PreviewBody({ result: r }: { result: ImportNetcdfFileResult }) {
 }
 
 function VariableRow({ v }: { v: ImportNetcdfVariableResult }) {
+  const {t} = useLocale();
   const sameUnit = (v.file_unit || "") === (v.db_unit || "");
   return (
     <tr className="border-b border-gray-50 last:border-0">
@@ -820,7 +826,7 @@ function VariableRow({ v }: { v: ImportNetcdfVariableResult }) {
         {v.code}
         {v.created && (
           <span className="bg-green-50 text-green-700 rounded-full px-2 py-0.5 text-xs ml-2">
-            New
+            {t("New")}
           </span>
         )}
       </td>
@@ -835,33 +841,34 @@ function VariableRow({ v }: { v: ImportNetcdfVariableResult }) {
           </>
         )}
       </td>
-      <td className="px-3 py-2.5">{AGG[v.agg] || v.agg}</td>
+      <td className="px-3 py-2.5">{t(AGG[v.agg] || v.agg)}</td>
     </tr>
   );
 }
 
 function PreviewNotes({ result: r }: { result: ImportNetcdfFileResult }) {
+  const {t} = useLocale();
   const fresh = (r.variables || []).filter((v) => v.created).map((v) => v.code);
   return (
     <>
       {fresh.length > 0 && (
         <Note variant="info">
-          These variables will be auto-created in the database: {fresh.join(", ")}
+          {t("These variables will be auto-created in the database: {variables}", {variables: fresh.join(", ")})}
         </Note>
       )}
       {(r.unmatched_file_variables || []).length > 0 && (
         <Note variant="warn">
-          File variables with no matching ClimateVariable (will not be imported): {r.unmatched_file_variables.join(", ")}
+          {t("File variables with no matching ClimateVariable (will not be imported): {variables}", {variables: r.unmatched_file_variables.join(", ")})}
         </Note>
       )}
       {(r.governorates_skipped_outside_grid || []).length > 0 && (
         <Note variant="info">
-          Governorates outside the file grid (will not be imported): {r.governorates_skipped_outside_grid.join(", ")}
+          {t("Governorates outside the file grid (will not be imported): {governorates}", {governorates: r.governorates_skipped_outside_grid.join(", ")})}
         </Note>
       )}
       {(r.warnings || []).map((w, i) => (
         <Note key={i} variant="warn">
-          {w}
+          {t(w)}
         </Note>
       ))}
     </>

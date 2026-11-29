@@ -1,6 +1,9 @@
+"use client";
+
 import type { GovernorateRisk } from "@/lib/dashboard-data";
 import { Bar } from "./Bar";
 import { ChartCard } from "@/components/shared-components/ChartCard";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 interface PriorityGovernoratesProps {
     items: GovernorateRisk[];
@@ -14,6 +17,7 @@ export function PriorityGovernorates({
                                          description = "Governorates ranked by their associated climate risk layers",
                                          unitLabel = "Risks Projected",
                                      }: PriorityGovernoratesProps) {
+    const {t} = useLocale();
     const top = items.length > 0 ? items.reduce((a, b) => (b.risks > a.risks ? b : a)) : undefined;
     // Leaves room after the longest bar for its value label.
     const scaleMax = Math.max(1, ...items.map((i) => i.risks)) * 1.2;
@@ -29,7 +33,7 @@ export function PriorityGovernorates({
             }}
         >
             {items.length === 0 ? (
-                <p className="py-6 text-sm text-gray-500">No data for the selected filters.</p>
+                <p className="py-6 text-sm text-gray-500">{t("No data for the selected filters.")}</p>
             ) : (
                 <ul className="flex h-48 flex-col justify-between py-0.75">
                     {items.map((g) => (

@@ -4,6 +4,7 @@
 import type {
     RiskGovernorateSummariesResponse,
 } from "@/lib/api/types/risk-rasters";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 interface GovernorateRiskOverviewProps {
     data: RiskGovernorateSummariesResponse;
@@ -12,6 +13,7 @@ interface GovernorateRiskOverviewProps {
 export function GovernorateRiskOverview({
     data,
 }: GovernorateRiskOverviewProps) {
+    const {t, locale} = useLocale();
     const governorateSummaries = data.results ?? [];
 
     const rankedGovernorates = governorateSummaries
@@ -63,54 +65,54 @@ export function GovernorateRiskOverview({
         <div className="mt-8 space-y-6">
             <div>
                 <h2 className="text-xl font-semibold text-gray-900">
-                    Governorate Risk Overview
+                    {t("Governorate Risk Overview")}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                    Risk statistics across Egypt's governorates for the selected layer.
+                    {t("Risk statistics across Egypt's governorates for the selected layer.")}
                 </p>
             </div>
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="rounded-xl border border-gray-200 bg-white p-5">
-                    <p className="text-sm text-gray-500">Highest Risk</p>
+                    <p className="text-sm text-gray-500">{t("Highest Risk")}</p>
                     <p className="mt-2 text-lg font-semibold text-gray-900">
-                        {highestRisk?.governorate_name_en ?? "N/A"}
+                        {locale === "ar" ? highestRisk?.governorate_name_ar ?? "N/A" : t(highestRisk?.governorate_name_en ?? "N/A")}
                     </p>
                     <p
                         className="mt-1 text-sm font-medium"
                         style={{ color: highestRisk?.risk_color }}
                     >
-                        {highestRisk?.risk_label_en ?? "N/A"}
+                        {locale === "ar" ? highestRisk?.risk_label_ar ?? "N/A" : t(highestRisk?.risk_label_en ?? "N/A")}
                     </p>
                     <p className="mt-2 text-xs text-gray-500">
-                        Mean score: {highestRisk?.mean_value?.toFixed(2) ?? "N/A"}
+                        {t("Mean score: {score}", {score: highestRisk?.mean_value?.toFixed(2) ?? "N/A"})}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-gray-200 bg-white p-5">
-                    <p className="text-sm text-gray-500">Lowest Risk</p>
+                    <p className="text-sm text-gray-500">{t("Lowest Risk")}</p>
                     <p className="mt-2 text-lg font-semibold text-gray-900">
-                        {lowestRisk?.governorate_name_en ?? "N/A"}
+                        {locale === "ar" ? lowestRisk?.governorate_name_ar ?? "N/A" : t(lowestRisk?.governorate_name_en ?? "N/A")}
                     </p>
                     <p
                         className="mt-1 text-sm font-medium"
                         style={{ color: lowestRisk?.risk_color }}
                     >
-                        {lowestRisk?.risk_label_en ?? "N/A"}
+                        {locale === "ar" ? lowestRisk?.risk_label_ar ?? "N/A" : t(lowestRisk?.risk_label_en ?? "N/A")}
                     </p>
                     <p className="mt-2 text-xs text-gray-500">
-                        Mean score: {lowestRisk?.mean_value?.toFixed(2) ?? "N/A"}
+                        {t("Mean score: {score}", {score: lowestRisk?.mean_value?.toFixed(2) ?? "N/A"})}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-gray-200 bg-white p-5">
-                    <p className="text-sm text-gray-500">Governorates Analyzed</p>
+                    <p className="text-sm text-gray-500">{t("Governorates Analyzed")}</p>
                     <p className="mt-2 text-3xl font-semibold text-gray-900">
                         {data.count}
                     </p>
                     <p className="mt-1 text-xs text-gray-500">
-                        Out of 27 governorates
+                        {t("Out of 27 governorates")}
                     </p>
                 </div>
             </div>
@@ -118,10 +120,10 @@ export function GovernorateRiskOverview({
             {/* Risk Distribution */}
             <div className="rounded-xl border border-gray-200 bg-white p-5">
                 <h3 className="font-semibold text-gray-900">
-                    Overall Risk Distribution
+                    {t("Overall Risk Distribution")}
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                    Distribution of raster pixels across risk categories.
+                    {t("Distribution of raster pixels across risk categories.")}
                 </p>
 
                 <div className="mt-5 space-y-4">
@@ -135,7 +137,7 @@ export function GovernorateRiskOverview({
                             <div key={band.class}>
                                 <div className="mb-1 flex justify-between gap-3 text-sm">
                                     <span className="font-medium text-gray-700">
-                                        {band.label_en}
+                                        {t(band.label_en)}
                                     </span>
                                     <span className="text-gray-500">
                                         {percentage.toFixed(1)}%
@@ -161,10 +163,10 @@ export function GovernorateRiskOverview({
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <div className="border-b border-gray-200 p-5">
                     <h3 className="font-semibold text-gray-900">
-                        Governorate Risk Ranking
+                        {t("Governorate Risk Ranking")}
                     </h3>
                     <p className="mt-1 text-sm text-gray-500">
-                        Ranked from highest to lowest mean risk score.
+                        {t("Ranked from highest to lowest mean risk score.")}
                     </p>
                 </div>
 
@@ -173,9 +175,9 @@ export function GovernorateRiskOverview({
                         <thead className="bg-gray-50 text-gray-500">
                             <tr>
                                 <th className="px-5 py-3 font-medium">#</th>
-                                <th className="px-5 py-3 font-medium">Governorate</th>
-                                <th className="px-5 py-3 font-medium">Mean Score</th>
-                                <th className="px-5 py-3 font-medium">Risk Level</th>
+                                <th className="px-5 py-3 font-medium">{t("Governorate")}</th>
+                                <th className="px-5 py-3 font-medium">{t("Mean Score")}</th>
+                                <th className="px-5 py-3 font-medium">{t("Risk Level")}</th>
                             </tr>
                         </thead>
 
@@ -186,7 +188,7 @@ export function GovernorateRiskOverview({
                                         {index + 1}
                                     </td>
                                     <td className="px-5 py-3 font-medium text-gray-900">
-                                        {governorate.governorate_name_en}
+                                        {locale === "ar" ? governorate.governorate_name_ar : t(governorate.governorate_name_en)}
                                     </td>
                                     <td className="px-5 py-3 text-gray-700">
                                         {governorate.mean_value?.toFixed(2)}
@@ -199,7 +201,7 @@ export function GovernorateRiskOverview({
                                                     backgroundColor: governorate.risk_color,
                                                 }}
                                             />
-                                            {governorate.risk_label_en}
+                                        {locale === "ar" ? governorate.risk_label_ar : t(governorate.risk_label_en)}
                                         </span>
                                     </td>
                                 </tr>

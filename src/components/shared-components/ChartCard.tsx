@@ -1,6 +1,9 @@
+"use client";
+
 import {ReactNode, useId} from "react";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/components/ui/card";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const cardClass = "gap-0 rounded-2xl border-gray-500 bg-gray-50 px-5 py-6 shadow-none";
 
@@ -16,6 +19,7 @@ interface ChartCardProps {
 export function ChartCard({
                               title, description, summary, children, className, headerClassName,
                           }: ChartCardProps) {
+    const {t} = useLocale();
     const titleId = useId();
     return (<Card
         role="region"
@@ -27,16 +31,16 @@ export function ChartCard({
                 role={"heading"}
                 aria-level={2}
                 className="text-base font-semibold leading-4 text-gray-950">
-                {title}
+                {t(title)}
             </CardTitle>
             <CardDescription className="text-xs leading-5 text-gray-500">
-                {description}
+                {t(description)}
             </CardDescription>
         </CardHeader>
         <CardContent className="px-0">{children}</CardContent>
         <CardFooter className="flex-col items-start gap-1.25 px-0">
             <p className="text-sm font-medium leading-4 text-gray-950">
-                {summary.label}
+                {t(summary.label)}
             </p>
             <p className="text-sm font-normal leading-4 text-gray-500">
                 {summary.value}
@@ -56,6 +60,7 @@ interface PanelCardProps {
 export function PanelCard({
                               title, description, children, className, contentClassName,
                           }: PanelCardProps) {
+    const {t} = useLocale();
     const titleId = useId();
     return (<Card
         role="region"
@@ -69,10 +74,10 @@ export function PanelCard({
                 aria-level={2}
                 className="text-base font-medium leading-4 text-gray-950"
             >
-                {title}
+                {t(title)}
             </CardTitle>
             {description && (<CardDescription className="text-xs leading-5 text-gray-500">
-                {description}
+                {t(description)}
             </CardDescription>)}
         </CardHeader>
         <CardContent className={cn("px-0", contentClassName)}>

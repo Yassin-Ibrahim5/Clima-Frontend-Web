@@ -1,3 +1,5 @@
+"use client";
+
 import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import {
     Table,
@@ -9,11 +11,13 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import type {ClimateVariableRow} from "@/lib/climate-profile-data";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const headClass = "h-12 px-4 text-sm font-semibold text-gray-500";
 const cellClass = "p-4 text-sm font-medium text-foreground";
 
 export function TechnicalOverviewCard({rows} : {rows: ClimateVariableRow[]}) {
+    const {t} = useLocale();
     return (
         <ProfileCard
             variant="info"
@@ -28,10 +32,10 @@ export function TechnicalOverviewCard({rows} : {rows: ClimateVariableRow[]}) {
                     </TableCaption>
                     <TableHeader className="sticky top-0 bg-gray-50 z-10">
                         <TableRow className="border-b border-gray-500 hover:bg-transparent transition-all">
-                            <TableHead className={`${headClass} w-36`}>Climate Variable</TableHead>
-                            <TableHead className={headClass}>Base</TableHead>
-                            <TableHead className={headClass}>Future</TableHead>
-                            <TableHead className={headClass}>Percentage</TableHead>
+                            <TableHead className={`${headClass} w-36`}>{t("Climate Variable")}</TableHead>
+                            <TableHead className={headClass}>{t("Base")}</TableHead>
+                            <TableHead className={headClass}>{t("Future")}</TableHead>
+                            <TableHead className={headClass}>{t("Percentage")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

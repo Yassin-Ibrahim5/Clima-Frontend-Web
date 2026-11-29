@@ -5,6 +5,7 @@ import {useMemo, useState, type FormEvent} from "react";
 import {useMutation, useQuery} from "@tanstack/react-query";
 import type {MarkazFeatureCollection, RiskLayersParams} from "@/lib/api";
 import {ProfileCard} from "@/components/shared-components/ProfileCard";
+import {useLocale} from "@/components/shared-components/locale-provider";
 import {FilterSelect, type FilterConfig} from "@/components/shared-components/FilterSelect";
 import {MapLegend} from "@/components/shared-components/MapLegend";
 import {ErrorNotice} from "@/components/shared-components/QueryStatus";
@@ -34,6 +35,7 @@ const RiskLeafletMap = dynamic(
 const initialFilters: Record<string, string | null> = Object.fromEntries(FILTERS.map((filter) => [filter.id, ""]));
 
 export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatureCollection; governorateCode: string}) {
+    const {t} = useLocale();
     const sectorsQuery = useQuery({
         queryKey: ROOT_SECTORS_QUERY_KEY,
         queryFn: ({signal}) => getRootSectors(signal),
@@ -140,7 +142,7 @@ export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatur
 
     return (
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <section className="min-w-0" aria-label="Risk map with Markaz boundaries">
+            <section className="min-w-0" aria-label={t("Risk map with Markaz boundaries")}>
                 <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-[#e8eee5]">
                     <RiskLeafletMap
                         layers={displayedLayer ? [displayedLayer] : []}
@@ -150,13 +152,13 @@ export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatur
                         markazShapes={shapes}
                         markazRiskSummaries={markazSummariesQuery.data?.results}
                     />
-                    {layersMutation.isPending && <div className="absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm" role="status">Loading risk layers…</div>}
-                    {!layersMutation.isPending && layersMutation.data && displayedLayers.length === 0 && <div className="absolute inset-x-3 bottom-4 z-[1000] rounded-lg bg-white/90 px-4 py-2 text-sm shadow">No risk layers match these filters.</div>}
-                    {!layersMutation.data && <div className="absolute inset-x-3 bottom-4 z-[1000] rounded-lg bg-white/90 px-4 py-2 text-sm shadow">Select risk filters and update to view layers.</div>}
+                    {layersMutation.isPending && <div className="absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm" role="status">{t("Loading risk layers…")}</div>}
+                    {!layersMutation.isPending && layersMutation.data && displayedLayers.length === 0 && <div className="absolute inset-x-3 bottom-4 z-[1000] rounded-lg bg-white/90 px-4 py-2 text-sm shadow">{t("No risk layers match these filters.")}</div>}
+                    {!layersMutation.data && <div className="absolute inset-x-3 bottom-4 z-[1000] rounded-lg bg-white/90 px-4 py-2 text-sm shadow">{t("Select risk filters and update to view layers.")}</div>}
                 </div>
-                <p className="mt-2 text-xs text-gray-600">Each Markaz is colored by the average valid raster pixel value inside its boundary.</p>
+                <p className="mt-2 text-xs text-gray-600">{t("Each Markaz is colored by the average valid raster pixel value inside its boundary.")}</p>
                 {layersMutation.isError && <ErrorNotice error={layersMutation.error} onRetry={() => layersMutation.variables && layersMutation.mutate(layersMutation.variables)} />}
-                {markazSummariesQuery.isFetching && <p className="text-xs text-gray-600" role="status">Calculating Markaz risk averages…</p>}
+                {markazSummariesQuery.isFetching && <p className="text-xs text-gray-600" role="status">{t("Calculating Markaz risk averages…")}</p>}
                 {markazSummariesQuery.isError && <ErrorNotice error={markazSummariesQuery.error} onRetry={() => void markazSummariesQuery.refetch()} />}
             </section>
             <aside className="grid min-w-0 content-start gap-5">
@@ -181,7 +183,7 @@ export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatur
                                 onValueChange={onFilterChange}
                             />
                         ))}
-                        {isHistoricalYear && <p className="text-xs text-gray-700">Scenario: Historical (not applicable)</p>}
+                        {isHistoricalYear && <p className="text-xs text-gray-700">{t("Scenario")}: {t("Historical")} ({t("not applicable")})</p>}
                         {submitError && <p role="alert" className="text-sm text-red-800">{submitError}</p>}
                         {(sectorsQuery.isError || yearsQuery.isError || (scenariosQuery.isError && !isHistoricalYear)) && (
                             <ErrorNotice error={sectorsQuery.error ?? yearsQuery.error ?? scenariosQuery.error} onRetry={() => {
@@ -190,7 +192,7 @@ export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatur
                                 if (scenariosQuery.isError) void scenariosQuery.refetch();
                             }} />
                         )}
-                        <button type="submit" className="min-h-10 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800">Update risk map</button>
+                        <button type="submit" className="min-h-10 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800">{t("Update risk map")}</button>
                     </form>
                 </ProfileCard>
                 {displayedLayer && <MapLegend title={getRiskLayerLegendTitle(displayedLayer)} items={getRiskLayerLegend(displayedLayer)} />}

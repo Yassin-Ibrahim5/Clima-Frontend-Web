@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Cloud, Map } from "lucide-react";
 import { PageHeader } from "@/components/shared-components/PageHeader";
 import { RoleGate } from "@/components/shared-components/role-gate";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const uploadOptions = [
   {
@@ -23,6 +26,7 @@ const uploadOptions = [
 ];
 
 function UploadContent() {
+  const {t} = useLocale();
   return (
     <main className="mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">
       <PageHeader
@@ -31,7 +35,7 @@ function UploadContent() {
       />
 
       <section
-        aria-label="Choose an upload type"
+        aria-label={t("Choose an upload type")}
         className="mt-8 grid gap-5 md:grid-cols-2"
       >
         {uploadOptions.map(({ title, description, fileTypes, href, icon: Icon }) => (
@@ -43,9 +47,9 @@ function UploadContent() {
             <span className="mb-5 grid size-12 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
               <Icon aria-hidden="true" className="size-6" />
             </span>
-            <span className="text-xl font-semibold text-gray-950">{title}</span>
+            <span className="text-xl font-semibold text-gray-950">{t(title)}</span>
             <span className="mt-2 text-sm leading-6 text-gray-600">
-              {description}
+              {t(description)}
             </span>
             <span className="mt-4 text-xs font-medium text-gray-500">
               {fileTypes}

@@ -20,6 +20,7 @@ import {
     type ComparisonSeriesMetadata,
 } from "@/lib/mappers/comparison";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 interface ChartTooltipPayload {
     dataKey?: string;
@@ -95,6 +96,7 @@ function CustomComparisonTooltip({
 }
 
 function ChartLegend({series}: {series: ComparisonSeriesMetadata[]}) {
+    const {t} = useLocale();
     return (
         <div className="flex flex-wrap items-center gap-3 pt-3 mt-1 border-t border-gray-100 text-xs">
             {series.map((s) => (
@@ -107,7 +109,7 @@ function ChartLegend({series}: {series: ComparisonSeriesMetadata[]}) {
                         {s.label}
                     </span>
                     {s.isBaseline && (
-                        <span className="text-[10px] text-[#1F9261] font-semibold">(baseline)</span>
+                        <span className="text-[10px] text-[#1F9261] font-semibold">({t("Baseline")})</span>
                     )}
                 </div>
             ))}
@@ -159,6 +161,7 @@ export function ComparisonChartsSection({
     unit?: string;
     variableName?: string;
 }) {
+    const {t} = useLocale();
     const [activeTab, setActiveTab] = useState<ViewTab>("all");
 
     const annualData = useMemo(() => toAnnualSeriesChartData(data), [data]);
@@ -261,7 +264,7 @@ export function ComparisonChartsSection({
         <ProfileCard
             variant="chart"
             title="Monthly Climatology"
-            description={`Monthly seasonal cycle of ${variableName.toLowerCase()}`}
+            description={t("Monthly seasonal cycle of {variable}", {variable: variableName.toLowerCase()})}
             className="flex flex-col justify-between"
         >
             <div className="h-72 w-full pt-2">
@@ -270,6 +273,7 @@ export function ComparisonChartsSection({
                         <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
                         <XAxis
                             dataKey="month"
+                            tickFormatter={(month: string) => t(month)}
                             tickLine={false}
                             axisLine={false}
                             tick={{fontSize: 11, fill: "var(--muted-foreground)"}}
@@ -313,7 +317,7 @@ export function ComparisonChartsSection({
         <ProfileCard
             variant="chart"
             title="Climatology Difference vs Baseline"
-            description="Monthly anomaly relative to baseline side (Jan–Dec)"
+            description={t("Monthly anomaly relative to baseline side (Jan–Dec)")}
             className="flex flex-col justify-between"
         >
             <div className="h-72 w-full pt-2">
@@ -322,6 +326,7 @@ export function ComparisonChartsSection({
                         <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
                         <XAxis
                             dataKey="month"
+                            tickFormatter={(month: string) => t(month)}
                             tickLine={false}
                             axisLine={false}
                             tick={{fontSize: 11, fill: "var(--muted-foreground)"}}

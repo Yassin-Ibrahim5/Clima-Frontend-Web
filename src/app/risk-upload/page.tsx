@@ -21,6 +21,7 @@ import {
 import type { sector } from "@/lib/api/types/risk-rasters";
 import { HISTORICAL_CUTOFF_YEAR, SCENARIO_OPTIONS } from "@/lib/risk-map-data";
 import { RoleGate } from "@/components/shared-components/role-gate";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const TEMPORAL_RESOLUTIONS: FilterOption[] = [
   { value: "yearly", label: "Annual" },
@@ -31,6 +32,7 @@ const fieldClassName =
   "h-10 rounded-2xl border-gray-500 bg-gray-50 text-sm text-gray-950 shadow-none focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600";
 
 function RiskUploadContent() {
+  const {t, locale} = useLocale();
   const [selectedPath, setSelectedPath] = useState<sector[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [year, setYear] = useState("");
@@ -60,8 +62,8 @@ function RiskUploadContent() {
   const rootSectors = rootSectorsQuery.data?.sectors ?? [];
   const rootOptions: FilterOption[] = rootSectors.map((item) => ({
     value: String(item.id),
-    label:
-      item.name_en.split(" ")[1] == "hierarchy"
+    label: locale === "ar" ? item.name_ar : locale === "fr" ? item.name_fr :
+      item.name_en.split(" ")[1] === "hierarchy"
         ? item.name_en.split(" ")[0]
         : item.name_en.split(" ")[0] + " " + item.name_en.split(" ")[1],
   }));
@@ -199,7 +201,7 @@ function RiskUploadContent() {
         >
           <div className="flex flex-col gap-2">
             <Label htmlFor="risk-file" className="text-sm text-gray-950">
-              Raster file
+              {t("Raster file")}
             </Label>
             <Input
               id="risk-file"
@@ -214,8 +216,7 @@ function RiskUploadContent() {
             />
             {file && (
               <p className="text-xs text-gray-600">
-                Selected: {file.name} ({(file.size / (1024 * 1024)).toFixed(2)}{" "}
-                MB)
+                {t("Selected: {file} ({size} MB)", {file: file.name, size: (file.size / (1024 * 1024)).toFixed(2)})}
               </p>
             )}
             {fileError && (
@@ -235,7 +236,7 @@ function RiskUploadContent() {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label className="text-sm text-gray-950">Sector</Label>
+              <Label className="text-sm text-gray-950">{t("Sector")}</Label>
               <FilterSelect
                 id="sector"
                 label="Choose a sector"
@@ -264,10 +265,10 @@ function RiskUploadContent() {
 
               const options: FilterOption[] = children.map((child) => ({
                 value: String(child.id),
-                label: child.name_en,
+                label: locale === "ar" ? child.name_ar : locale === "fr" ? child.name_fr : child.name_en,
               }));
               const label =
-                index === 0 ? "Subsector" : `Subsector level ${index + 1}`;
+                index === 0 ? t("Subsector") : t("Subsector level {level}", {level: index + 1});
 
               return (
                 <div key={parent.id} className="flex flex-col gap-2">
@@ -292,18 +293,18 @@ function RiskUploadContent() {
                   />
                   {childrenQuery.isPending && (
                     <p className="text-xs text-gray-600">
-                      Loading subsectors...
+                      {t("Loading subsectors...")}
                     </p>
                   )}
                   {childrenQuery.isError && (
                     <div className="text-xs text-red-700" role="alert">
-                      <p>{childrenQuery.error.message}</p>
+                      <p>{t(childrenQuery.error.message)}</p>
                       <button
                         type="button"
                         className="mt-1 underline"
                         onClick={() => void childrenQuery.refetch()}
                       >
-                        Retry loading subsectors
+                        {t("Retry loading subsectors")}
                       </button>
                     </div>
                   )}
@@ -313,23 +314,23 @@ function RiskUploadContent() {
           </div>
 
           {rootSectorsQuery.isPending && (
-            <p className="text-sm text-gray-600">Loading sectors...</p>
+            <p className="text-sm text-gray-600">{t("Loading sectors...")}</p>
           )}
           {rootSectorsQuery.isError && (
             <div className="text-sm text-red-700" role="alert">
-              <p>{rootSectorsQuery.error.message}</p>
+              <p>{t(rootSectorsQuery.error.message)}</p>
               <button
                 type="button"
                 className="mt-1 underline"
                 onClick={() => void rootSectorsQuery.refetch()}
               >
-                Retry loading sectors
+                {t("Retry loading sectors")}
               </button>
             </div>
           )}
           {selectedLeaf && lastSelected && (
             <p className="text-sm text-emerald-800" role="status">
-              Final subsector selected: {lastSelected.name_en}
+              {t("Final subsector selected: {name}", {name: locale === "ar" ? lastSelected.name_ar : locale === "fr" ? lastSelected.name_fr : lastSelected.name_en})}
             </p>
           )}
         </ProfileCard>
@@ -344,7 +345,7 @@ function RiskUploadContent() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="year" className="text-sm text-gray-950">
-                Year
+                {t("Year")}
               </Label>
               <Input
                 id="year"
@@ -362,17 +363,17 @@ function RiskUploadContent() {
             </div>
             {isHistoricalYear ? (
               <div className="flex flex-col gap-2">
-                <Label className="text-sm text-gray-950">Scenario</Label>
+                <Label className="text-sm text-gray-950">{t("Scenario")}</Label>
                 <p
                   className="flex h-10 items-center rounded-2xl border border-gray-500 bg-gray-100 px-3 text-sm text-gray-600"
                   role="status"
                 >
-                  Historical (not applicable)
+                  {t("Historical (not applicable)")}
                 </p>
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <Label className="text-sm text-gray-950">Scenario</Label>
+                <Label className="text-sm text-gray-950">{t("Scenario")}</Label>
                 <FilterSelect
                   id="scenario"
                   label="Choose a scenario"
@@ -389,7 +390,7 @@ function RiskUploadContent() {
             )}
             <div className="flex flex-col gap-2">
               <Label className="text-sm text-gray-950">
-                Temporal resolution
+                {t("Temporal resolution")}
               </Label>
               <FilterSelect
                 id="temporal-resolution"
@@ -412,7 +413,7 @@ function RiskUploadContent() {
             }
             role={errorMessage ? "alert" : "status"}
           >
-            {errorMessage ?? successMessage}
+            {t(errorMessage ?? successMessage ?? "")}
           </div>
         )}
 

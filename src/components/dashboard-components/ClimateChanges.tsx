@@ -1,7 +1,10 @@
+"use client";
+
 import {TrendingDown, TrendingUp} from "lucide-react";
 import type {ClimateChange} from "@/lib/dashboard-data";
 import {Bar} from "./Bar";
 import {PanelCard} from "@/components/shared-components/ChartCard";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const withUnit = (n: number, unit: string) =>
     /^[°%]/.test(unit) ? `${n}${unit}` : `${n} ${unit}`;
@@ -16,13 +19,14 @@ export function ClimateChanges({
                                    changes,
                                    description = "Reference Year → Projected Year"
                                }: ClimateChangesProps) {
+    const {t} = useLocale();
     return (
         <PanelCard
             title="Largest Climate Changes"
             description={description}
         >
             {changes.length === 0 ? (
-                    <p className="py-6 text-sm text-gray-500">No data for the selected year</p>
+                    <p className="py-6 text-sm text-gray-500">{t("No data for the selected year")}</p>
                 ) :
                 (<ul className="flex flex-col gap-5">
                     {changes.map((c) => {

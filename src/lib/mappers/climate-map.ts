@@ -57,6 +57,8 @@ export type MapQuery = {
 export interface RawPoint {
     code: string;
     name_en: string;
+    name_ar?: string;
+    name_fr?: string;
     value: number;
     unit: string;
     geography_type?: GeographyType;
@@ -164,7 +166,8 @@ export function applyFilterChange(
 
 export function buildFilterConfigs(
     f: MapFilters,
-    cascade?: ClimateMapCascadeResponse
+    cascade?: ClimateMapCascadeResponse,
+    locale: "en" | "ar" | "fr" = "en",
 ): FilterConfig[] {
     const values = cascade?.options;
     const strings = (items?: string[]) => (items ?? []).map((item) => ({
@@ -177,7 +180,7 @@ export function buildFilterConfigs(
     }));
     const variableOptions = (values?.variables ?? []).map((variable) => ({
         value: variable.code,
-        label: variable.name_en,
+        label: locale === "ar" ? variable.name_ar : locale === "fr" ? variable.name_fr : variable.name_en,
     }));
     const isHeat = f.dataType === "heat";
     const scenarioFamilies = strings(values?.scenario_families);
@@ -366,7 +369,8 @@ export function toCoordsMap(
 export function toMapPoints(
     raw: RawPoint[] | undefined,
     coords: Map<string, [number, number]> | CoordsLookup,
-    geography: GeographyType
+    geography: GeographyType,
+    locale: "en" | "ar" | "fr" = "en",
 ): MapPoint[] {
     if (!raw) return [];
     return raw.flatMap((p) => {
@@ -377,7 +381,7 @@ export function toMapPoints(
         const pos: [number, number] | undefined =
             lat != null && lon != null ? [lat, lon] : pointCoords.get(p.code);
         return pos
-            ? [{geography: pointGeography, code: p.code, name: p.name_en, lat: pos[0], lon: pos[1], value: p.value, unit: p.unit}]
+            ? [{geography: pointGeography, code: p.code, name: locale === "ar" ? p.name_ar ?? p.name_en : locale === "fr" ? p.name_fr ?? p.name_en : p.name_en, lat: pos[0], lon: pos[1], value: p.value, unit: p.unit}]
             : [];
     });
 }

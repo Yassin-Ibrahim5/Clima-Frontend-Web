@@ -7,6 +7,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { PageHeader } from "@/components/shared-components/PageHeader";
 import { changePassword } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const ROLE_LABELS = {
     super_admin: "Super Admin",
@@ -15,6 +16,7 @@ const ROLE_LABELS = {
 } as const;
 
 export default function ProfilePage() {
+    const {t} = useLocale();
     const { data: user, isPending, isError } = useCurrentUser();
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -29,7 +31,7 @@ export default function ProfilePage() {
             setPasswordError(null);
         },
         onError: (error) => {
-            setPasswordError(error instanceof ApiError ? error.message : "Could not change your password.");
+            setPasswordError(error instanceof ApiError ? t(error.message) : t("Could not change your password."));
         },
     });
 
@@ -37,7 +39,7 @@ export default function ProfilePage() {
         event.preventDefault();
         setPasswordError(null);
         if (newPassword !== confirmPassword) {
-            setPasswordError("The new passwords do not match.");
+            setPasswordError(t("The new passwords do not match."));
             return;
         }
         changePasswordMutation.mutate({
@@ -48,15 +50,15 @@ export default function ProfilePage() {
     }
 
     if (isPending) {
-        return <main className="mx-auto max-w-4xl px-4 py-16 text-gray-600">Loading profile…</main>;
+        return <main className="mx-auto max-w-4xl px-4 py-16 text-gray-600">{t("Loading profile…")}</main>;
     }
 
     if (isError || !user) {
         return (
             <main className="mx-auto max-w-lg px-6 py-20 text-center">
-                <h1 className="text-2xl font-semibold text-gray-950">Sign in to view your profile</h1>
+                <h1 className="text-2xl font-semibold text-gray-950">{t("Sign in to view your profile")}</h1>
                 <Link href="/login" className="mt-6 inline-flex rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white hover:bg-emerald-700">
-                    Go to sign in
+                    {t("Go to sign in")}
                 </Link>
             </main>
         );
@@ -74,54 +76,54 @@ export default function ProfilePage() {
                         <p className="mt-1 text-sm text-gray-600">@{user.username}</p>
                     </div>
                     <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">
-                        {ROLE_LABELS[user.role]}
+                        {t(ROLE_LABELS[user.role])}
                     </span>
                 </div>
                 <dl className="mt-6 grid gap-6 sm:grid-cols-2">
                     <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">First name</dt>
-                        <dd className="mt-1 text-gray-900">{user.first_name || "Not provided"}</dd>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t("First name")}</dt>
+                        <dd className="mt-1 text-gray-900">{user.first_name || t("Not provided")}</dd>
                     </div>
                     <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">Last name</dt>
-                        <dd className="mt-1 text-gray-900">{user.last_name || "Not provided"}</dd>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t("Last name")}</dt>
+                        <dd className="mt-1 text-gray-900">{user.last_name || t("Not provided")}</dd>
                     </div>
                     <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">Email</dt>
-                        <dd className="mt-1 break-all text-gray-900">{user.email || "Not provided"}</dd>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t("Email")}</dt>
+                        <dd className="mt-1 break-all text-gray-900">{user.email || t("Not provided")}</dd>
                     </div>
                     <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">Account status</dt>
-                        <dd className="mt-1 text-gray-900">{user.is_active ? "Active" : "Inactive"}</dd>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t("Account status")}</dt>
+                        <dd className="mt-1 text-gray-900">{user.is_active ? t("Active") : t("Inactive")}</dd>
                     </div>
                     <div>
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">Member since</dt>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t("Member since")}</dt>
                         <dd className="mt-1 text-gray-900">{new Date(user.date_joined).toISOString().slice(0, 10)}</dd>
                     </div>
                 </dl>
             </section>
 
             <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-                <h2 className="text-xl font-semibold text-gray-950">Change password</h2>
-                <p className="mt-1 text-sm text-gray-600">Enter your current password and choose a new one.</p>
+                <h2 className="text-xl font-semibold text-gray-950">{t("Change password")}</h2>
+                <p className="mt-1 text-sm text-gray-600">{t("Enter your current password and choose a new one.")}</p>
                 <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={handlePasswordChange}>
                     <label className="block space-y-2 text-sm font-medium text-gray-800 sm:col-span-2">
-                        Current password
+                        {t("Current password")}
                         <input autoComplete="current-password" className="h-10 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
                     </label>
                     <label className="block space-y-2 text-sm font-medium text-gray-800">
-                        New password
+                        {t("New password")}
                         <input autoComplete="new-password" className="h-10 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" minLength={8} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
                     </label>
                     <label className="block space-y-2 text-sm font-medium text-gray-800">
-                        Confirm new password
+                        {t("Confirm new password")}
                         <input autoComplete="new-password" className="h-10 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} />
                     </label>
                     {passwordError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">{passwordError}</p>}
-                    {changePasswordMutation.isSuccess && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:col-span-2">Password changed successfully.</p>}
+                    {changePasswordMutation.isSuccess && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:col-span-2">{t("Password changed successfully.")}</p>}
                     <div className="sm:col-span-2">
                         <button className="h-10 rounded-xl bg-emerald-800 px-5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60" disabled={changePasswordMutation.isPending} type="submit">
-                            {changePasswordMutation.isPending ? "Updating…" : "Update password"}
+                            {changePasswordMutation.isPending ? t("Updating…") : t("Update password")}
                         </button>
                     </div>
                 </form>

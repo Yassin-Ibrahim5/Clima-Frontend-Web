@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shared-components/PageHeader";
 import { RoleGate } from "@/components/shared-components/role-gate";
 import { getUploadHistoryRows } from "@/lib/api/auth";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 function formatImportedAt(value: string | null | undefined) {
     if (!value) return null;
@@ -15,6 +16,7 @@ function formatImportedAt(value: string | null | undefined) {
 }
 
 function UploadHistoryRowsContent() {
+    const {t} = useLocale();
     const params = useParams<{ uploadId: string }>();
     const uploadId = Number(params.uploadId);
     const [page, setPage] = useState(1);
@@ -30,32 +32,32 @@ function UploadHistoryRowsContent() {
     return (
         <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">
             <Link href="/upload-history" className="text-sm font-semibold text-emerald-800 hover:text-emerald-950">
-                ← Back to upload history
+                ← {t("Back to upload history")}
             </Link>
             <div className="mt-5">
                 <PageHeader
                     title={upload?.original_filename ?? "Imported rows"}
-                    subtitle={upload ? `${upload.rows_imported.toLocaleString()} database rows · Uploaded by ${upload.uploader_name || upload.uploader_username}` : "Rows saved to the database from this upload."}
+                    subtitle={upload ? t("{count} database rows · Uploaded by {name}", {count: upload.rows_imported.toLocaleString(), name: upload.uploader_name || upload.uploader_username}) : t("Rows saved to the database from this upload.")}
                 />
             </div>
 
             <section className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 px-5 py-4 sm:px-6">
                     <div>
-                        <h2 className="font-semibold text-gray-950">Saved database rows</h2>
-                        {importedAt && <p className="mt-1 text-sm text-gray-600">Imported {importedAt}</p>}
+                        <h2 className="font-semibold text-gray-950">{t("Saved database rows")}</h2>
+                        {importedAt && <p className="mt-1 text-sm text-gray-600">{t("Imported {date}", {date: importedAt})}</p>}
                     </div>
                     <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">
-                        {rowsQuery.data?.total.toLocaleString() ?? 0} rows
+                        {t("{count} rows", {count: rowsQuery.data?.total.toLocaleString() ?? 0})}
                     </span>
                 </div>
 
                 {rowsQuery.isPending ? (
-                    <p className="px-6 py-10 text-center text-sm text-gray-600">Loading imported rows…</p>
+                    <p className="px-6 py-10 text-center text-sm text-gray-600">{t("Loading imported rows…")}</p>
                 ) : rowsQuery.isError ? (
-                    <p role="alert" className="px-6 py-10 text-center text-sm text-red-700">Could not load rows from this upload.</p>
+                    <p role="alert" className="px-6 py-10 text-center text-sm text-red-700">{t("Could not load rows from this upload.")}</p>
                 ) : rowsQuery.data.results.length === 0 ? (
-                    <p className="px-6 py-10 text-center text-sm text-gray-600">There are no saved rows for this upload.</p>
+                    <p className="px-6 py-10 text-center text-sm text-gray-600">{t("There are no saved rows for this upload.")}</p>
                 ) : (
                     <>
                         <div className="overflow-x-auto">
@@ -64,7 +66,7 @@ function UploadHistoryRowsContent() {
                                     <tr>
                                         <th className="whitespace-nowrap px-5 py-3 font-semibold">#</th>
                                         {rowsQuery.data.columns.map((column) => (
-                                            <th key={column.key} className="whitespace-nowrap px-5 py-3 font-semibold">{column.label}</th>
+                                            <th key={column.key} className="whitespace-nowrap px-5 py-3 font-semibold">{t(column.label)}</th>
                                         ))}
                                     </tr>
                                 </thead>
@@ -87,10 +89,10 @@ function UploadHistoryRowsContent() {
                         </div>
                         {rowsQuery.data.pages > 1 && (
                             <div className="flex items-center justify-between border-t border-gray-100 px-5 py-4 sm:px-6">
-                                <p className="text-sm text-gray-600">Page {rowsQuery.data.page} of {rowsQuery.data.pages}</p>
+                                <p className="text-sm text-gray-600">{t("Page {page} of {pages}", {page: rowsQuery.data.page, pages: rowsQuery.data.pages})}</p>
                                 <div className="flex gap-2">
-                                    <button className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage((current) => current - 1)} type="button">Previous</button>
-                                    <button className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40" disabled={page >= rowsQuery.data.pages} onClick={() => setPage((current) => current + 1)} type="button">Next</button>
+                                    <button className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage((current) => current - 1)} type="button">{t("Previous")}</button>
+                                    <button className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 disabled:opacity-40" disabled={page >= rowsQuery.data.pages} onClick={() => setPage((current) => current + 1)} type="button">{t("Next")}</button>
                                 </div>
                             </div>
                         )}

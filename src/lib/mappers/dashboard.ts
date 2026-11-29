@@ -9,7 +9,6 @@ import type {
     Tone,
 } from "@/lib/dashboard-data";
 import {
-    MONTH_NAMES,
     MONTH_OPTIONS,
     scenarioFamily,
     scenarioOptions,
@@ -17,6 +16,7 @@ import {
     type RawPoint,
 } from "./climate-map";
 import { toVariableOptions, toYearOptions, yearRangesOf } from "./profile";
+import {translate, type Locale} from "@/lib/i18n/messages";
 
 // ---- Config --------------------------------------------------------------------
 
@@ -62,11 +62,12 @@ export function buildDashboardFilterConfigs(
     combos: FutureScenario[],
     futureYears: number[] = [],
     futureYearsLoading = false,
+    locale: Locale = "en",
 ): FilterConfig[] {
     const ranges = yearRangesOf(ref);
     const monthlyCombos = combos.filter((combo) => combo.temporal_resolution === "monthly");
     return [
-        { id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref) : [] },
+        { id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref, locale) : [] },
         { id: "scenario", label: "Scenario", options: scenarioOptions(monthlyCombos) },
         { id: "referenceYear", label: "Reference Year", options: toYearOptions(ranges.historical) },
         {
@@ -121,12 +122,19 @@ const toneForHeatDays = (days: number): Tone =>
     days >= ALERT_CRITICAL_DAYS ? "danger" : days >= ALERT_MODERATE_DAYS ? "warning" : "success";
 
 /** Risk layers per sector, most layers first. */
-export function toSectorRisks(layers: RiskLayerSummary[], limit = 6): SectorRisk[] {
+export function toSectorRisks(layers: RiskLayerSummary[], limit = 6, locale: Locale = "en"): SectorRisk[] {
     const bySector = new Map<string, SectorRisk>();
     for (const l of layers) {
         const row = bySector.get(l.sector_code);
         if (row) row.layers += 1;
-        else bySector.set(l.sector_code, { name: l.sector_name_en || l.sector_code, layers: 1 });
+        else bySector.set(l.sector_code, {
+            name: locale === "ar"
+                ? l.sector_name_ar || l.sector_name_en
+                : locale === "fr"
+                    ? l.sector_name_fr || translate(locale, l.sector_name_en)
+                    : l.sector_name_en || l.sector_code,
+            layers: 1,
+        });
     }
     return [...bySector.values()].sort((a, b) => b.layers - a.layers).slice(0, limit);
 }
@@ -138,10 +146,10 @@ export const countSectors = (layers: RiskLayerSummary[]) =>
  * PROXY: the API has no per-governorate risk counts, so governorates are ranked
  * by projected days above the heat threshold. Swap this function to change the metric.
  */
-export function toPriorityGovernorates(heat: RawPoint[] | undefined, limit = 6): GovernorateRisk[] {
+export function toPriorityGovernorates(heat: RawPoint[] | undefined, limit = 6, locale: Locale = "en"): GovernorateRisk[] {
     const top = [...(heat ?? [])].sort((a, b) => b.value - a.value).slice(0, limit);
     return top.map((p) => ({
-        name: p.name_en,
+        name: locale === "ar" ? p.name_ar || p.name_en : locale === "fr" ? p.name_fr || p.name_en : p.name_en,
         risks: Math.round(p.value),
         tone: toneForHeatDays(p.value),
     }));
@@ -151,7 +159,8 @@ export function toPriorityGovernorates(heat: RawPoint[] | undefined, limit = 6):
 export function toClimateChanges(
     baseline: RawPoint[] | undefined,
     future: RawPoint[] | undefined,
-    limit = 4
+    limit = 4,
+    locale: Locale = "en",
 ): ClimateChange[] {
     if (!baseline || !future) return [];
     const before = new Map(baseline.map((p) => [p.code, p]));
@@ -159,7 +168,7 @@ export function toClimateChanges(
     const rows = future
         .flatMap((f) => {
             const b = before.get(f.code);
-            return b ? [{ code: f.code, name: f.name_en, from: b.value, to: f.value, unit: f.unit }] : [];
+            return b ? [{ code: f.code, name: locale === "ar" ? f.name_ar || f.name_en : locale === "fr" ? f.name_fr || f.name_en : f.name_en, from: b.value, to: f.value, unit: f.unit }] : [];
         })
         .map((r) => ({ ...r, delta: r.to - r.from }))
         .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
@@ -184,7 +193,8 @@ export function toClimateChanges(
 /** DERIVED client-side (there is no alerts endpoint): extreme-heat warnings for the top governorates. */
 export function buildAlerts(
     priority: GovernorateRisk[],
-    ctx: { year: number; month: number; scenario: string }
+    ctx: { year: number; month: number; scenario: string },
+    locale: Locale = "en",
 ): AlertItem[] {
     return priority
         .filter((p) => p.risks > 0)
@@ -194,9 +204,16 @@ export function buildAlerts(
                 p.risks >= ALERT_CRITICAL_DAYS ? "critical" : p.risks >= ALERT_MODERATE_DAYS ? "moderate" : "low";
             return {
                 id: `heat-${p.name}`,
-                title: `Extreme Heat - ${p.name}`,
+                title: translate(locale, "Extreme Heat - {name}", {name: p.name}),
                 severity,
-                description: `${p.name} is projected to see ${p.risks} day${p.risks === 1 ? "" : "s"} above ${HEAT_THRESHOLD}°C in ${MONTH_NAMES[ctx.month - 1]} ${ctx.year} under ${ctx.scenario}.`,
+                description: translate(locale, `{name} is projected to see {days} day${p.risks === 1 ? "" : "s"} above {threshold}°C in {month} {year} under {scenario}.`, {
+                    name: p.name,
+                    days: p.risks,
+                    threshold: HEAT_THRESHOLD,
+                    month: new Intl.DateTimeFormat(locale, {month: "long", timeZone: "UTC"}).format(new Date(Date.UTC(2020, ctx.month - 1, 1))),
+                    year: ctx.year,
+                    scenario: ctx.scenario,
+                }),
             };
         });
 }

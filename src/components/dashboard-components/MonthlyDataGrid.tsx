@@ -1,3 +1,5 @@
+"use client";
+
 import {PanelCard} from "@/components/shared-components/ChartCard";
 import type {Severity} from "@/lib/dashboard-data";
 import {
@@ -7,6 +9,7 @@ import {
     type OutlierRow,
 } from "@/lib/mappers/outlier-alerts";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -23,6 +26,7 @@ interface MonthlyDataGridProps {
 }
 
 export function MonthlyDataGrid({series, outliers, unit}: MonthlyDataGridProps) {
+    const {t} = useLocale();
     const values = new Map(series.map((s) => [`${s.year}-${s.month}`, s.value]));
     const flagged = new Map(outliers.map((o) => [`${o.year}-${o.month}`, o]));
     const years = [...new Set(series.map((s) => s.year))].sort((a, b) => a - b);
@@ -30,12 +34,12 @@ export function MonthlyDataGrid({series, outliers, unit}: MonthlyDataGridProps) 
     return (
         <PanelCard
             title="Monthly data"
-            description={`Projected values${unit ? ` in ${unit}` : ""} for each month in the chosen period. Highlighted cells are outliers.`}
+            description={t("Projected values{unit} for each month in the chosen period. Highlighted cells are outliers.", {unit: unit ? ` in ${unit}` : ""})}
             contentClassName="pt-3"
         >
             {years.length === 0 ? (
                 <p className="py-2 text-sm text-gray-500">
-                    There are no monthly values in this period. Try a wider range of years.
+                    {t("There are no monthly values in this period. Try a wider range of years.")}
                 </p>
             ) : (
                 <>
@@ -47,7 +51,7 @@ export function MonthlyDataGrid({series, outliers, unit}: MonthlyDataGridProps) 
                                     scope="col"
                                     className="sticky left-0 top-0 z-20 bg-gray-100 px-3 py-2 text-left font-medium text-gray-700"
                                 >
-                                    Year
+                                    {t("Year")}
                                 </th>
                                 {MONTHS.map((m) => (
                                     <th
@@ -55,7 +59,7 @@ export function MonthlyDataGrid({series, outliers, unit}: MonthlyDataGridProps) 
                                         scope="col"
                                         className="sticky top-0 z-10 bg-gray-100 px-3 py-2 text-right font-medium text-gray-700"
                                     >
-                                        {m}
+                                        {t(m)}
                                     </th>
                                 ))}
                             </tr>
@@ -99,12 +103,12 @@ export function MonthlyDataGrid({series, outliers, unit}: MonthlyDataGridProps) 
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-600">
                         <span className="flex items-center gap-1.5">
-                            <span className="size-3 rounded-sm bg-red-200"/> Critical outlier
+                            <span className="size-3 rounded-sm bg-red-200"/> {t("Critical")} {t("outlier")}
                         </span>
                         <span className="flex items-center gap-1.5">
-                            <span className="size-3 rounded-sm bg-amber-100"/> Moderate outlier
+                            <span className="size-3 rounded-sm bg-amber-100"/> {t("Moderate")} {t("outlier")}
                         </span>
-                        <span>– means no data for that month</span>
+                        <span>{t("– means no data for that month")}</span>
                     </div>
                 </>
             )}

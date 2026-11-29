@@ -28,6 +28,7 @@ import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
 import {MAP_SCOPE_CENTER} from "@/lib/geo/map-scope";
 import {EgyptAndSeasMask, LockToMapScope} from "../shared-components/EgyptBounds";
 import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 function LockToMarkazArea({bounds}: {bounds?: LatLngBounds}) {
     const map = useMap();
@@ -106,6 +107,7 @@ interface ClimateMapProps {
 }
 
 export function ClimateMap({ points, colorFor, basemaps, hasVisibleLayers, shapes, focusCode, markazShapes, markazValue, markazUnit = "" }: ClimateMapProps) {
+    const {t} = useLocale();
     // A fresh id every time this component (re)mounts. Used as the MapContainer `key`,
     // it gives Leaflet a brand-new DOM node, which avoids "Map container is being reused"
     // (React StrictMode, Fast Refresh, and Next keeping the old page alive on back-navigation).
@@ -293,7 +295,7 @@ export function ClimateMap({ points, colorFor, basemaps, hasVisibleLayers, shape
                     <Tooltip direction="top">
                         <strong>{p.name}</strong>
                         <br />
-                        <em>Protected area</em>
+                        <em>{t("Protected area")}</em>
                         <br />
                         {p.value.toFixed(1)} {p.unit}
                     </Tooltip>

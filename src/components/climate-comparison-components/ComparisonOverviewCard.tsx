@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import type {EnhancedComparisonRow} from "@/lib/mappers/comparison";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const headClass = "h-11 px-3 text-xs font-semibold text-gray-600 whitespace-nowrap";
 const cellClass = "p-3 text-xs text-foreground whitespace-nowrap";
@@ -49,6 +50,7 @@ export function ComparisonOverviewCard({
     variableName?: string;
     unit?: string;
 }) {
+    const {t} = useLocale();
     return (
         <ProfileCard
             variant="info"
@@ -65,26 +67,26 @@ export function ComparisonOverviewCard({
                 <Table>
                     <TableHeader className="sticky top-0 bg-gray-100/95 backdrop-blur-xs z-10 border-b border-gray-200 shadow-2xs">
                         <TableRow className="border-b border-gray-200 hover:bg-transparent">
-                            <TableHead className={`${headClass} min-w-44`}>Side</TableHead>
-                            <TableHead className={headClass}>Source</TableHead>
-                            <TableHead className={headClass}>Geography Type</TableHead>
-                            <TableHead className={headClass}>Location</TableHead>
-                            <TableHead className={headClass}>Period</TableHead>
-                            <TableHead className={headClass}>Month</TableHead>
-                            <TableHead className={headClass}>Scenario / Model / Member</TableHead>
-                            <TableHead className={headClass}>Resolution / Measure</TableHead>
-                            <TableHead className={headClass}>Data Details</TableHead>
+                            <TableHead className={`${headClass} min-w-44`}>{t("Side")}</TableHead>
+                            <TableHead className={headClass}>{t("Source")}</TableHead>
+                            <TableHead className={headClass}>{t("Geography Type")}</TableHead>
+                            <TableHead className={headClass}>{t("Location")}</TableHead>
+                            <TableHead className={headClass}>{t("Period")}</TableHead>
+                            <TableHead className={headClass}>{t("Month")}</TableHead>
+                            <TableHead className={headClass}>{t("Scenario / Model / Member")}</TableHead>
+                            <TableHead className={headClass}>{t("Resolution / Measure")}</TableHead>
+                            <TableHead className={headClass}>{t("Data Details")}</TableHead>
                             <TableHead className={`${headClass} font-bold text-gray-900`}>
-                                {rows[0]?.aggregation === "Mean annual total" ? "Mean annual total" : "Average value"}
+                                {rows[0]?.aggregation === "Mean annual total" ? t("Mean annual total") : t("Average value")}
                             </TableHead>
-                            <TableHead className={headClass}>Records</TableHead>
-                            <TableHead className={headClass}>Min</TableHead>
-                            <TableHead className={headClass}>Max</TableHead>
-                            <TableHead className={headClass}>Trend / Dec</TableHead>
-                            <TableHead className={headClass}>Diff vs Baseline</TableHead>
-                            <TableHead className={headClass}>% Change</TableHead>
-                            <TableHead className={headClass}>Diff Range (Ensemble)</TableHead>
-                            <TableHead className={headClass}>Ensemble</TableHead>
+                            <TableHead className={headClass}>{t("Records")}</TableHead>
+                            <TableHead className={headClass}>{t("Min")}</TableHead>
+                            <TableHead className={headClass}>{t("Max")}</TableHead>
+                            <TableHead className={headClass}>{t("Trend / Dec")}</TableHead>
+                            <TableHead className={headClass}>{t("Diff vs Baseline")}</TableHead>
+                            <TableHead className={headClass}>{t("% Change")}</TableHead>
+                            <TableHead className={headClass}>{t("Diff Range (Ensemble)")}</TableHead>
+                            <TableHead className={headClass}>{t("Ensemble")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -106,7 +108,7 @@ export function ComparisonOverviewCard({
                                         <span className="font-semibold text-gray-900">{r.label}</span>
                                         {r.isBaseline && (
                                             <Badge className="bg-[#1F9261] text-white hover:bg-[#1F9261] text-[10px] h-4.5 px-1.5 font-medium">
-                                                Baseline
+                                                {t("Baseline")}
                                             </Badge>
                                         )}
                                     </div>

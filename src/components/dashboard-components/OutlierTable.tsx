@@ -1,9 +1,12 @@
+"use client";
+
 import {PanelCard} from "@/components/shared-components/ChartCard";
 import {Badge} from "@/components/ui/badge";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import type {Severity} from "@/lib/dashboard-data";
 import {formatNumber, monthName, type OutlierRow} from "@/lib/mappers/outlier-alerts";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const SEVERITY: Record<Severity, {label: string; className: string}> = {
     critical: {label: "Critical", className: "bg-red-200"},
@@ -19,6 +22,7 @@ interface OutlierTableProps {
 }
 
 export function OutlierTable({outliers, unit}: OutlierTableProps) {
+    const {t} = useLocale();
     const unitLabel = unit ? ` (${unit})` : "";
     const hasPercent = outliers.some((o) => o.percentDifference !== null);
 
@@ -32,19 +36,19 @@ export function OutlierTable({outliers, unit}: OutlierTableProps) {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Month</TableHead>
-                            <TableHead className="text-right">Projected</TableHead>
-                            <TableHead className="text-right">Typical</TableHead>
-                            <TableHead className="text-right">Difference{unitLabel}</TableHead>
-                            {hasPercent && <TableHead className="text-right">Change</TableHead>}
-                            <TableHead>Level</TableHead>
+                            <TableHead>{t("Month")}</TableHead>
+                            <TableHead className="text-right">{t("Projected")}</TableHead>
+                            <TableHead className="text-right">{t("Typical")}</TableHead>
+                            <TableHead className="text-right">{t("Difference")}{unitLabel}</TableHead>
+                            {hasPercent && <TableHead className="text-right">{t("Change")}</TableHead>}
+                            <TableHead>{t("Level")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {outliers.map((o) => (
                             <TableRow key={`${o.year}-${o.month}`}>
                                 <TableCell className="whitespace-nowrap font-medium text-gray-950">
-                                    {monthName(o.month)} {o.year}
+                                    {t(monthName(o.month))} {o.year}
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">{formatNumber(o.value)}</TableCell>
                                 <TableCell className="text-right tabular-nums">{formatNumber(o.expected)}</TableCell>
@@ -64,7 +68,7 @@ export function OutlierTable({outliers, unit}: OutlierTableProps) {
                                             SEVERITY[o.severity].className
                                         )}
                                     >
-                                        {SEVERITY[o.severity].label}
+                                            {t(SEVERITY[o.severity].label)}
                                     </Badge>
                                 </TableCell>
                             </TableRow>
@@ -75,3 +79,4 @@ export function OutlierTable({outliers, unit}: OutlierTableProps) {
         </PanelCard>
     );
 }
+

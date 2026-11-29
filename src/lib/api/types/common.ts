@@ -16,6 +16,7 @@ export interface VariableRef {
     code: string;
     name_ar: string;
     name_en: string;
+    name_fr?: string;
     unit: string;
 }
 
@@ -23,6 +24,7 @@ export interface GovernorateRef {
     code: string;
     name_ar: string;
     name_en: string;
+    name_fr?: string;
 }
 
 /** One point of a yearly series. */

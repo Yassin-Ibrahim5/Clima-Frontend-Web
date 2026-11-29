@@ -1,6 +1,9 @@
+"use client";
+
 import {Button} from "@/components/ui/button";
 import {cn} from "@/lib/utils";
 import React from "react";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const styles = {
     outline:
@@ -20,6 +23,7 @@ export function ActionButton({
     children,
     ...props
 } : ActionButtonProps) {
+    const {t} = useLocale();
     return (
         <Button
             variant={variant === "outline" ? "outline" : "default"}
@@ -32,7 +36,7 @@ export function ActionButton({
             {...props}
             >
             {Icon && <Icon className="h-4 w-4" />}
-            {children}
+            {typeof children === "string" ? t(children) : children}
         </Button>
     )
 }

@@ -5,6 +5,7 @@ import {SidebarProvider} from "@/components/ui/sidebar";
 import {AppSidebar} from "@/components/shared-components/app-sidebar";
 import React from "react";
 import {QueryProvider} from "@/components/shared-components/query-provider";
+import {LocaleProvider} from "@/components/shared-components/locale-provider";
 
 const outfit = Outfit({
     variable: "--font-outfit",
@@ -21,17 +22,20 @@ export default function RootLayout({children}: { children: React.ReactNode }) {
     return (
         <html
             lang="en"
+            suppressHydrationWarning
             className={`${outfit.className} min-h-screen max-w-screen bg-[linear-gradient(314deg,#99D3BB_0%,white_100%)] antialiased`}
         >
         <body className="min-h-full w-full flex flex-col">
-        <QueryProvider>
-            <SidebarProvider className="bg-transparent! lg:pl-26 [--sidebar-width:0px]">
-                <AppSidebar/>
-                <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
-                    {children}
-                </main>
-            </SidebarProvider>
-        </QueryProvider>
+        <LocaleProvider>
+            <QueryProvider>
+                <SidebarProvider className="app-shell bg-transparent! lg:pl-26 [--sidebar-width:0px]">
+                    <AppSidebar/>
+                    <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
+                        {children}
+                    </main>
+                </SidebarProvider>
+            </QueryProvider>
+        </LocaleProvider>
         </body>
         </html>
     );

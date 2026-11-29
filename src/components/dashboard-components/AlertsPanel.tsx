@@ -1,7 +1,10 @@
+"use client";
+
 import { Badge } from "@/components/ui/badge";
 import type { AlertItem, Severity } from "@/lib/dashboard-data";
 import { cn } from "@/lib/utils";
 import { PanelCard } from "@/components/shared-components/ChartCard";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 const SEVERITY: Record<Severity, { label: string; className: string }> = {
     critical: { label: "Critical", className: "bg-red-200" },
@@ -10,6 +13,7 @@ const SEVERITY: Record<Severity, { label: string; className: string }> = {
 };
 
 function SeverityBadge({ severity }: { severity: Severity }) {
+    const {t} = useLocale();
     const { label, className } = SEVERITY[severity];
     return (
         <Badge
@@ -19,16 +23,17 @@ function SeverityBadge({ severity }: { severity: Severity }) {
                 className
             )}
         >
-            {label}
+            {t(label)}
         </Badge>
     );
 }
 
 export function AlertsPanel({ alerts }: { alerts: AlertItem[] }) {
+    const {t} = useLocale();
     return (
         <PanelCard title="Alerts" className="gap-5">
             {alerts.length === 0 && (
-                <p className="py-2 text-sm text-gray-500">No alerts for the selected filters.</p>
+                <p className="py-2 text-sm text-gray-500">{t("No alerts for the selected filters.")}</p>
             )}
             <ul className="flex flex-col gap-5">
                 {alerts.map((a) => (
@@ -44,3 +49,4 @@ export function AlertsPanel({ alerts }: { alerts: AlertItem[] }) {
         </PanelCard>
     );
 }
+

@@ -3,6 +3,7 @@
 import {AlertTriangle, Info, Layers} from "lucide-react";
 import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import type {EnhancedComparisonRow} from "@/lib/mappers/comparison";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export function ComparisonAnalyticsCard({
     summary,
@@ -15,6 +16,7 @@ export function ComparisonAnalyticsCard({
     notes?: string[];
     rows?: EnhancedComparisonRow[];
 }) {
+    const {t} = useLocale();
     const ensembleSides = rows.filter((r) => r.ensemble && r.ensemble.models && r.ensemble.models.length > 0);
 
     return (
@@ -26,7 +28,7 @@ export function ComparisonAnalyticsCard({
         >
             <div className="flex flex-col gap-4 text-xs leading-5">
                 <div className="rounded-xl bg-white p-4 border border-gray-200 shadow-2xs">
-                    <h4 className="text-sm font-semibold text-gray-900 mb-1">Key Findings</h4>
+                    <h4 className="text-sm font-semibold text-gray-900 mb-1">{t("Key Findings")}</h4>
                     <p className="text-gray-700 leading-relaxed text-[13px]">{summary}</p>
                 </div>
 
@@ -34,7 +36,7 @@ export function ComparisonAnalyticsCard({
                     <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3.5 text-amber-900 flex flex-col gap-2">
                         <div className="flex items-center gap-1.5 font-semibold text-xs text-amber-950">
                             <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" />
-                            <span>Warnings & Limitations</span>
+                            <span>{t("Warnings & Limitations")}</span>
                         </div>
                         <ul className="flex flex-col gap-1 list-disc list-inside text-xs pl-1">
                             {warnings.map((w, idx) => (
@@ -48,7 +50,7 @@ export function ComparisonAnalyticsCard({
                     <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-3.5 text-emerald-900 flex flex-col gap-2">
                         <div className="flex items-center gap-1.5 font-semibold text-xs text-emerald-950">
                             <Info className="h-4 w-4 text-emerald-700 shrink-0" />
-                            <span>Analysis Notes</span>
+                            <span>{t("Analysis Notes")}</span>
                         </div>
                         <ul className="flex flex-col gap-1 list-disc list-inside text-xs pl-1">
                             {notes.map((n, idx) => (
@@ -62,7 +64,7 @@ export function ComparisonAnalyticsCard({
                     <div className="flex flex-col gap-2.5 mt-1">
                         <div className="flex items-center gap-1.5 font-semibold text-xs text-gray-900">
                             <Layers className="h-4 w-4 text-sky-700 shrink-0" />
-                            <span>Ensemble Model Projections</span>
+                            <span>{t("Ensemble Model Projections")}</span>
                         </div>
                         {ensembleSides.map((s) => (
                             <details
@@ -86,9 +88,9 @@ export function ComparisonAnalyticsCard({
                                     <table className="w-full text-left text-[11px]">
                                         <thead>
                                             <tr className="border-b border-gray-100 text-gray-500">
-                                                <th className="py-1">Climate Model</th>
+                                                <th className="py-1">{t("Climate Model")}</th>
                                                 <th className="py-1">{s.aggregation}</th>
-                                                <th className="py-1 text-right">Records</th>
+                                                <th className="py-1 text-right">{t("Records")}</th>
                                             </tr>
                                         </thead>
                                         <tbody>

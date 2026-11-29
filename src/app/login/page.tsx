@@ -7,8 +7,10 @@ import { KeyRound, LoaderCircle } from "lucide-react";
 import { getCsrfCookie, login } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { CURRENT_USER_QUERY_KEY } from "@/hooks/use-current-user";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export default function LoginPage() {
+    const {t} = useLocale();
     const router = useRouter();
     const queryClient = useQueryClient();
     const [username, setUsername] = useState("");
@@ -26,7 +28,7 @@ export default function LoginPage() {
             queryClient.setQueryData(CURRENT_USER_QUERY_KEY, response.user);
             router.replace(response.user.can_upload ? "/upload" : "/");
         } catch (error) {
-            setErrorMessage(error instanceof ApiError ? error.message : "Could not sign in. Please try again.");
+            setErrorMessage(error instanceof ApiError ? t(error.message) : t("Could not sign in. Please try again."));
         } finally {
             setIsSubmitting(false);
         }
@@ -38,13 +40,13 @@ export default function LoginPage() {
                 <div className="mb-7 grid size-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-800">
                     <KeyRound aria-hidden="true" className="size-7" />
                 </div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-800">ECIP access</p>
-                <h1 className="mt-2 text-3xl font-semibold text-gray-950">Sign in</h1>
-                <p className="mt-2 text-sm leading-6 text-gray-600">Use your ECIP account to access data uploads and administration.</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-800">{t("ECIP access")}</p>
+                <h1 className="mt-2 text-3xl font-semibold text-gray-950">{t("Sign in")}</h1>
+                <p className="mt-2 text-sm leading-6 text-gray-600">{t("Use your ECIP account to access data uploads and administration.")}</p>
 
                 <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
                     <label className="block space-y-2 text-sm font-medium text-gray-800">
-                        Username
+                        {t("Username")}
                         <input
                             autoComplete="username"
                             className="h-11 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20"
@@ -55,7 +57,7 @@ export default function LoginPage() {
                         />
                     </label>
                     <label className="block space-y-2 text-sm font-medium text-gray-800">
-                        Password
+                        {t("Password")}
                         <input
                             autoComplete="current-password"
                             className="h-11 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20"
@@ -73,7 +75,7 @@ export default function LoginPage() {
                         type="submit"
                     >
                         {isSubmitting && <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />}
-                        {isSubmitting ? "Signing in…" : "Sign in"}
+                        {isSubmitting ? t("Signing in…") : t("Sign in")}
                     </button>
                 </form>
             </section>

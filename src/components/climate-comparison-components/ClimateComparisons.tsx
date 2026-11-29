@@ -27,6 +27,7 @@ import {toVariableOptions} from "@/lib/mappers/profile";
 import {ComparisonSideCard} from "@/components/climate-comparison-components/ComparisonSideCard";
 import {ComparisonChartsSection} from "@/components/climate-comparison-components/ComparisonChartsSection";
 import {ComparisonOverviewCard} from "@/components/climate-comparison-components/ComparisonOverviewCard";
+import {useLocale} from "@/components/shared-components/locale-provider";
 import {ComparisonAnalyticsCard} from "@/components/climate-comparison-components/ComparisonAnalyticsCard";
 import type {CompareRequest} from "@/lib/api";
 import {cn} from "@/lib/utils";
@@ -39,6 +40,7 @@ const EMPTY_GLOBAL: ComparisonGlobalSettings = {
 };
 
 export default function ClimateComparisons() {
+    const {t, locale} = useLocale();
     const reference = useProfileReference();
     const options = useCompareOptions();
 
@@ -86,8 +88,8 @@ export default function ClimateComparisons() {
 
     // Dropdown options
     const variableOptions = useMemo<FilterOption[]>(
-        () => (reference.data ? toVariableOptions(reference.data) : []),
-        [reference.data]
+        () => (reference.data ? toVariableOptions(reference.data, locale) : []),
+        [reference.data, locale]
     );
 
     const globalMonthLabel = useMemo(() => {
@@ -275,9 +277,9 @@ export default function ClimateComparisons() {
             <div className="mt-6 flex flex-col gap-2 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
                 <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
                     <Sparkles className="h-4 w-4 text-[#1F9261]" />
-                    <span>Quick Presets</span>
+                        <span>{t("Quick Presets")}</span>
                     <span className="text-xs font-normal text-gray-500">
-                        (Instant setups for common climate comparison scenarios)
+                        {t("Instant setups for common climate comparison scenarios")}
                     </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -287,7 +289,7 @@ export default function ClimateComparisons() {
                             type="button"
                             variant={activePreset === p.id ? "default" : "outline"}
                             onClick={() => handleApplyPreset(p.id)}
-                            title={p.description}
+                            title={t(p.description)}
                             className={cn(
                                 "h-8 rounded-xl px-3 text-xs font-medium transition-all shadow-none",
                                 activePreset === p.id
@@ -295,7 +297,7 @@ export default function ClimateComparisons() {
                                     : "bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100 hover:text-gray-950"
                             )}
                         >
-                            {p.label}
+                            {t(p.label)}
                         </Button>
                     ))}
                 </div>
@@ -305,10 +307,10 @@ export default function ClimateComparisons() {
             <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-6">
                 {/* Global Settings */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
-                    <h3 className="text-sm font-semibold text-gray-900 mb-3">General Settings</h3>
+                    <h3 className="text-sm font-semibold text-gray-900 mb-3">{t("General Settings")}</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-gray-700">Climate Variable</label>
+                            <label className="text-xs font-medium text-gray-700">{t("Climate Variable")}</label>
                             <FilterSelect
                                 id="global_variable"
                                 label="Climate Variable"
@@ -319,7 +321,7 @@ export default function ClimateComparisons() {
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-gray-700">Month</label>
+                            <label className="text-xs font-medium text-gray-700">{t("Month")}</label>
                             <FilterSelect
                                 id="global_month"
                                 label="Month"
@@ -329,7 +331,7 @@ export default function ClimateComparisons() {
                             />
                         </div>
                         <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-gray-700">Measure</label>
+                            <label className="text-xs font-medium text-gray-700">{t("Measure")}</label>
                             <FilterSelect
                                 id="global_aggregation"
                                 label="Measure"
@@ -344,7 +346,7 @@ export default function ClimateComparisons() {
                     </div>
                     {globalSettings.aggregation === "annual_total" && (
                         <p className="mt-3 text-xs text-gray-500">
-                            Adds selected records within each year, then averages the yearly totals. Use this for accumulated values such as precipitation.
+                            {t("Adds selected records within each year, then averages the yearly totals. Use this for accumulated values such as precipitation.")}
                         </p>
                     )}
                 </div>

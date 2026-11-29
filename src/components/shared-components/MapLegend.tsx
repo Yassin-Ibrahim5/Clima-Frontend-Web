@@ -1,5 +1,8 @@
+"use client";
+
 import { PanelCard } from "@/components/shared-components/ChartCard";
 import { cn } from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export interface LegendItem {
   label: string;
@@ -20,6 +23,7 @@ export function MapLegend({
   items,
   title = "Climate Metric Legend",
 }: MapLegendProps) {
+  const {t} = useLocale();
   return (
     <PanelCard title={title} className="gap-5">
       <ul className="flex flex-col gap-5">
@@ -29,7 +33,7 @@ export function MapLegend({
             className="flex items-center justify-between gap-3 text-base leading-6 text-gray-950"
           >
             <span>
-              {item.label}: {item.range}
+              {t(item.label)}: {item.range}
             </span>
             <span
               aria-hidden="true"

@@ -16,6 +16,7 @@ import {useYearRanges} from "@/hooks/use-year-ranges";
 import {buildMonthlyOutliers} from "@/lib/mappers/outlier-alerts";
 import {toGovernorateOptions, toVariableOptions, toYearOptions} from "@/lib/mappers/profile";
 import {cn} from "@/lib/utils";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 type Choice = {
     governorate: string;
@@ -37,6 +38,7 @@ const firstValue = (options: {value: string}[], preferred?: string) =>
 const uniqueOptions = (values: string[]) => [...new Set(values)].map((v) => ({value: v, label: v}));
 
 export default function OutlierExplorer() {
+    const {locale} = useLocale();
     const reference = useProfileReference();
     const scenarios = useFutureScenarios();
     const years = useYearRanges();
@@ -55,12 +57,12 @@ export default function OutlierExplorer() {
     );
 
     const governorateOptions = useMemo(
-        () => (reference.data ? toGovernorateOptions(reference.data) : []),
-        [reference.data]
+        () => (reference.data ? toGovernorateOptions(reference.data, locale) : []),
+        [reference.data, locale]
     );
     const variableOptions = useMemo(
-        () => (reference.data ? toVariableOptions(reference.data) : []),
-        [reference.data]
+        () => (reference.data ? toVariableOptions(reference.data, locale) : []),
+        [reference.data, locale]
     );
     const scenarioOptions = useMemo(() => uniqueOptions(monthly.map((s) => s.scenario)), [monthly]);
 

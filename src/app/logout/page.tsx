@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { getCsrfCookie, logout } from "@/lib/api/auth";
 import { CURRENT_USER_QUERY_KEY } from "@/hooks/use-current-user";
+import {useLocale} from "@/components/shared-components/locale-provider";
 
 export default function LogoutPage() {
+    const {t} = useLocale();
     const router = useRouter();
     const queryClient = useQueryClient();
     const started = useRef(false);
@@ -27,5 +29,5 @@ export default function LogoutPage() {
         })();
     }, [queryClient, router]);
 
-    return <main className="mx-auto max-w-3xl px-6 py-16 text-center text-gray-600">Signing out…</main>;
+    return <main className="mx-auto max-w-3xl px-6 py-16 text-center text-gray-600">{t("Signing out…")}</main>;
 }
