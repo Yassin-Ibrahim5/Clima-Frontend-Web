@@ -16,10 +16,11 @@ import Link from "next/link";
 import Image from "next/image";
 import {ACCOUNT_NAV, MAIN_NAV} from "@/lib/climate-data";
 import {usePathname} from "next/navigation";
-import { History as HistoryIcon, ShieldCheck } from "lucide-react";
+import { History as HistoryIcon, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import {useLocale} from "@/components/shared-components/locale-provider";
 import type {Locale} from "@/lib/i18n/messages";
+import {useTheme} from "@/components/shared-components/theme-provider";
 
 // override shadcn's default menu-button to match our design
 const navButtonClass = cn(
@@ -50,11 +51,46 @@ function NavTab({item, active = false}: NavTabProps) {
     )
 }
 
+function PreferenceControls({className}: {className?: string}) {
+    const {locale, setLocale, t} = useLocale();
+    const {theme, toggleTheme} = useTheme();
+    const ThemeIcon = theme === "dark" ? Sun : Moon;
+
+    return (
+        <div className={cn("flex shrink-0 items-center gap-1", className)}>
+            <label className="sr-only" htmlFor="app-language">{t("Language")}</label>
+            <select
+                id="app-language"
+                aria-label={t("Language")}
+                value={locale}
+                onChange={(event) => setLocale(event.target.value as Locale)}
+                className="h-9 w-14 cursor-pointer rounded-lg border border-white/35 bg-white/10 px-1 text-center text-xs font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+                <option className="text-gray-900" value="en">EN</option>
+                <option className="text-gray-900" value="ar">عربي</option>
+                <option className="text-gray-900" value="fr">FR</option>
+            </select>
+            <button
+                type="button"
+                aria-label={t(theme === "dark" ? "Switch to light mode" : "Switch to dark mode")}
+                title={t(theme === "dark" ? "Switch to light mode" : "Switch to dark mode")}
+                aria-pressed={theme === "dark"}
+                onClick={toggleTheme}
+                className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/35 bg-white/10 text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
+            >
+                <ThemeIcon aria-hidden="true" className="size-4" />
+            </button>
+        </div>
+    );
+}
+
 export function AppSidebar() {
     const pathname = usePathname();
     const { data: user } = useCurrentUser();
-    const {locale, setLocale, t} = useLocale();
-    if (pathname === "/login") return null;
+    const {t} = useLocale();
+    if (pathname === "/login") {
+        return <div className="login-preferences fixed right-4 top-4 z-50 rounded-xl bg-[#13583B] p-1.5 shadow-lg"><PreferenceControls /></div>;
+    }
 
     return (
         <Sidebar
@@ -114,18 +150,7 @@ export function AppSidebar() {
                         <NavTab key={item.label} item={item} active={pathname === item.href}/>
                     ))}
                 </SidebarMenu>
-                <label className="sr-only" htmlFor="app-language">{t("Language")}</label>
-                <select
-                    id="app-language"
-                    aria-label={t("Language")}
-                    value={locale}
-                    onChange={(event) => setLocale(event.target.value as Locale)}
-                    className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-white/35 bg-white/10 px-1 text-center text-xs font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white lg:mt-1"
-                >
-                    <option className="text-gray-900" value="en">EN</option>
-                    <option className="text-gray-900" value="ar">عربي</option>
-                    <option className="text-gray-900" value="fr">FR</option>
-                </select>
+                <PreferenceControls className="lg:mt-1 lg:flex-col" />
             </SidebarFooter>
         </Sidebar>
     )

@@ -6,6 +6,7 @@ import {AppSidebar} from "@/components/shared-components/app-sidebar";
 import React from "react";
 import {QueryProvider} from "@/components/shared-components/query-provider";
 import {LocaleProvider} from "@/components/shared-components/locale-provider";
+import {ThemeProvider} from "@/components/shared-components/theme-provider";
 
 const outfit = Outfit({
     variable: "--font-outfit",
@@ -27,14 +28,16 @@ export default function RootLayout({children}: { children: React.ReactNode }) {
         >
         <body className="min-h-full w-full flex flex-col">
         <LocaleProvider>
-            <QueryProvider>
-                <SidebarProvider className="app-shell bg-transparent! lg:pl-26 [--sidebar-width:0px]">
-                    <AppSidebar/>
-                    <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
-                        {children}
-                    </main>
-                </SidebarProvider>
-            </QueryProvider>
+            <ThemeProvider>
+                <QueryProvider>
+                    <SidebarProvider className="app-shell bg-transparent! lg:pl-26 [--sidebar-width:0px]">
+                        <AppSidebar/>
+                        <main className="flex-1 w-full min-h-screen bg-transparent! p-6">
+                            {children}
+                        </main>
+                    </SidebarProvider>
+                </QueryProvider>
+            </ThemeProvider>
         </LocaleProvider>
         </body>
         </html>

@@ -53,7 +53,7 @@ export function FilterSelect({
       <SelectTrigger
         aria-label={t(label)}
         className={cn(
-          "h-10 w-full rounded-2xl border-gray-500 bg-gray-50 px-3 py-2 text-xs text-gray-950 shadow-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 data-[size=default]:h-10 data-placeholder:text-gray-950 dark:bg-gray-50 dark:hover:bg-gray-50",
+          "h-10 w-full rounded-2xl border-gray-500 bg-gray-50 px-3 py-2 text-xs text-gray-950 shadow-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 data-[size=default]:h-10 data-placeholder:text-gray-950 dark:bg-background dark:text-foreground dark:hover:bg-background",
           triggerClassName,
         )}
       >

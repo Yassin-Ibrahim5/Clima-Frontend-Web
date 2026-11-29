@@ -7,7 +7,7 @@ import {useLocale} from "@/components/shared-components/locale-provider";
 
 const styles = {
     outline:
-        "border-gray-950 bg-transparent text-gray-950 hover:bg-gray-950/5 hover:text-gray-950 focus-visible:border-gray-950 dark:border-gray-950 dark:bg-transparent dark:hover:bg-gray-950/5",
+        "border-gray-950 bg-transparent text-gray-950 hover:bg-gray-950/5 hover:text-gray-950 focus-visible:border-gray-950 dark:border-gray-400 dark:bg-transparent dark:text-gray-100 dark:hover:bg-white/10 dark:hover:text-white",
     solid: "bg-[#1F9261] text-gray-200 hover:bg-[#177a51]"
 };
 

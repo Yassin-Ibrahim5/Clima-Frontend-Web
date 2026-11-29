@@ -549,6 +549,8 @@ export const messages: Record<Exclude<Locale, "en">, Record<string, string>> = {
 
 const extraMessages: Record<Exclude<Locale, "en">, Record<string, string>> = {
   ar: {
+    "Switch to light mode": "التبديل إلى الوضع الفاتح",
+    "Switch to dark mode": "التبديل إلى الوضع الداكن",
     "A period's start year cannot be greater than its end year.": "لا يمكن أن تكون سنة بداية الفترة أكبر من سنة نهايتها.",
     "Upload": "رفع البيانات",
     "Log Out": "تسجيل الخروج",
@@ -720,6 +722,8 @@ const extraMessages: Record<Exclude<Locale, "en">, Record<string, string>> = {
     "There are no saved rows for this upload.": "لا توجد صفوف محفوظة لهذا الرفع.",
   },
   fr: {
+    "Switch to light mode": "Passer au mode clair",
+    "Switch to dark mode": "Passer au mode sombre",
     "A period's start year cannot be greater than its end year.": "L’année de début d’une période ne peut pas être postérieure à son année de fin.",
     "Governorate climate map by Markaz": "Carte climatique du gouvernorat par markaz",
     "Loading Markaz boundaries…": "Chargement des limites des markaz…",
