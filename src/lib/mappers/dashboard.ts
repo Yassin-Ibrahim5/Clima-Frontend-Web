@@ -15,19 +15,10 @@ import {
     type MapQuery,
     type RawPoint,
 } from "./climate-map";
-import { toVariableOptions, toYearOptions, yearRangesOf } from "./profile";
+import { toVariableOptions, yearRangesOf } from "./profile";
 import {translate, type Locale} from "@/lib/i18n/messages";
 
 // ---- Config --------------------------------------------------------------------
-
-/** Heat days are counted on a max-temperature variable. */
-export const HEAT_VARIABLE = "tmx";
-/** °C — the API's default threshold, so it isn't sent. */
-export const HEAT_THRESHOLD = 40;
-
-/** Days above the threshold in the chosen month that trigger each alert level. */
-const ALERT_CRITICAL_DAYS = 10;
-const ALERT_MODERATE_DAYS = 3;
 
 // ---- Filters --------------------------------------------------------------------
 
@@ -43,7 +34,8 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 export function defaultDashboardFilters(
     ref: ProfileReference,
-    combos: FutureScenario[]
+    combos: FutureScenario[],
+    historicalYears: number[] = [],
 ): DashboardFilters {
     const ranges = yearRangesOf(ref);
     const monthlyCombos = combos.filter((combo) => combo.temporal_resolution === "monthly");
@@ -51,7 +43,7 @@ export function defaultDashboardFilters(
     return {
         climateMetric: ref.variables.find((v) => v.code === "tmp")?.code ?? ref.variables[0]?.code ?? "",
         scenario: scenarios.find((s) => s.value === "SSP2-4.5")?.value ?? scenarios[0]?.value ?? "",
-        referenceYear: String(ranges.historical.max),
+        referenceYear: historicalYears.length ? String(Math.max(...historicalYears)) : "",
         projectionYear: String(clamp(2050, ranges.future.min, ranges.future.max)),
         month: "7", // July: the peak of the heat season
     };
@@ -62,14 +54,20 @@ export function buildDashboardFilterConfigs(
     combos: FutureScenario[],
     futureYears: number[] = [],
     futureYearsLoading = false,
+    historicalYears: number[] = [],
+    historicalYearsLoading = false,
     locale: Locale = "en",
 ): FilterConfig[] {
-    const ranges = yearRangesOf(ref);
     const monthlyCombos = combos.filter((combo) => combo.temporal_resolution === "monthly");
     return [
         { id: "climateMetric", label: "Climate Metric", options: ref ? toVariableOptions(ref, locale) : [] },
         { id: "scenario", label: "Scenario", options: scenarioOptions(monthlyCombos) },
-        { id: "referenceYear", label: "Reference Year", options: toYearOptions(ranges.historical) },
+        {
+            id: "referenceYear",
+            label: "Reference Year",
+            options: [...historicalYears].sort((a, b) => a - b).map((year) => ({value: String(year), label: String(year)})),
+            disabled: historicalYearsLoading || historicalYears.length === 0,
+        },
         {
             id: "projectionYear",
             label: "Projection Year",
@@ -80,7 +78,7 @@ export function buildDashboardFilterConfigs(
     ];
 }
 
-/** The three map requests the dashboard is built from. */
+/** The historical baseline and future projection selected on the dashboard. */
 export function toDashboardQueries(f: DashboardFilters, combos: FutureScenario[]) {
     const month = Number(f.month);
     const common = {
@@ -93,33 +91,27 @@ export function toDashboardQueries(f: DashboardFilters, combos: FutureScenario[]
         ),
         resolution: "monthly" as const,
     };
-    const baseline: MapQuery = {
+    const baseline: MapQuery | null = f.referenceYear ? {
         ...common,
         dataType: "historical",
         variable: f.climateMetric,
         year: Number(f.referenceYear),
-    };
+    } : null;
     const future: MapQuery = {
         ...common,
         dataType: "future",
         variable: f.climateMetric,
         year: Number(f.projectionYear),
     };
-    const heat: MapQuery = {
-        ...common,
-        dataType: "heat",
-        variable: HEAT_VARIABLE,
-        year: Number(f.projectionYear),
-    };
-    return { baseline, future, heat };
+    return { baseline, future };
 }
 
 // ---- Cards -----------------------------------------------------------------------
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const toneFor = (ratio: number): Tone => (ratio >= 0.66 ? "danger" : ratio >= 0.33 ? "warning" : "success");
-const toneForHeatDays = (days: number): Tone =>
-    days >= ALERT_CRITICAL_DAYS ? "danger" : days >= ALERT_MODERATE_DAYS ? "warning" : "success";
+const toneForPriority = (rank: number, total: number): Tone =>
+    rank < Math.ceil(total / 3) ? "danger" : rank < Math.ceil((2 * total) / 3) ? "warning" : "success";
 
 /** Risk layers per sector, most layers first. */
 export function toSectorRisks(layers: RiskLayerSummary[], limit = 6, locale: Locale = "en"): SectorRisk[] {
@@ -142,16 +134,13 @@ export function toSectorRisks(layers: RiskLayerSummary[], limit = 6, locale: Loc
 export const countSectors = (layers: RiskLayerSummary[]) =>
     new Set(layers.map((l) => l.sector_code)).size;
 
-/**
- * PROXY: the API has no per-governorate risk counts, so governorates are ranked
- * by projected days above the heat threshold. Swap this function to change the metric.
- */
-export function toPriorityGovernorates(heat: RawPoint[] | undefined, limit = 6, locale: Locale = "en"): GovernorateRisk[] {
-    const top = [...(heat ?? [])].sort((a, b) => b.value - a.value).slice(0, limit);
-    return top.map((p) => ({
+/** Rank governorates by the selected future climate metric's projected value. */
+export function toPriorityGovernorates(points: RawPoint[] | undefined, limit = 6, locale: Locale = "en"): GovernorateRisk[] {
+    const top = [...(points ?? [])].sort((a, b) => b.value - a.value).slice(0, limit);
+    return top.map((p, index) => ({
         name: locale === "ar" ? p.name_ar || p.name_en : locale === "fr" ? p.name_fr || p.name_en : p.name_en,
-        risks: Math.round(p.value),
-        tone: toneForHeatDays(p.value),
+        risks: round1(p.value),
+        tone: toneForPriority(index, top.length),
     }));
 }
 
@@ -190,26 +179,27 @@ export function toClimateChanges(
     });
 }
 
-/** DERIVED client-side (there is no alerts endpoint): extreme-heat warnings for the top governorates. */
+/** Derived client-side from the selected future metric: show the three highest projected values. */
 export function buildAlerts(
-    priority: GovernorateRisk[],
-    ctx: { year: number; month: number; scenario: string },
+    points: RawPoint[] | undefined,
+    ctx: { year: number; month: number; scenario: string; metric: string },
     locale: Locale = "en",
 ): AlertItem[] {
-    return priority
-        .filter((p) => p.risks > 0)
-        .slice(0, 3)
-        .map((p) => {
-            const severity: Severity =
-                p.risks >= ALERT_CRITICAL_DAYS ? "critical" : p.risks >= ALERT_MODERATE_DAYS ? "moderate" : "low";
+    const ranked = [...(points ?? [])]
+        .filter((p) => Number.isFinite(p.value))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 3);
+    return ranked
+        .map((p, index) => {
+            const name = locale === "ar" ? p.name_ar || p.name_en : locale === "fr" ? p.name_fr || p.name_en : p.name_en;
+            const severity: Severity = index === 0 ? "critical" : index === 1 ? "moderate" : "low";
             return {
-                id: `heat-${p.name}`,
-                title: translate(locale, "Extreme Heat - {name}", {name: p.name}),
+                id: `projection-${p.code}`,
+                title: translate(locale, "{metric} priority - {name}", {metric: ctx.metric, name}),
                 severity,
-                description: translate(locale, `{name} is projected to see {days} day${p.risks === 1 ? "" : "s"} above {threshold}°C in {month} {year} under {scenario}.`, {
-                    name: p.name,
-                    days: p.risks,
-                    threshold: HEAT_THRESHOLD,
+                description: translate(locale, "Projected {value} {unit} in {month} {year} under {scenario}.", {
+                    value: round1(p.value),
+                    unit: p.unit,
                     month: new Intl.DateTimeFormat(locale, {month: "long", timeZone: "UTC"}).format(new Date(Date.UTC(2020, ctx.month - 1, 1))),
                     year: ctx.year,
                     scenario: ctx.scenario,

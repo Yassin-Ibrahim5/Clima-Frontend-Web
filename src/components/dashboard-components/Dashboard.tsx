@@ -12,14 +12,12 @@ import {ClimateChanges} from "@/components/dashboard-components/ClimateChanges";
 import {AlertsPanel} from "@/components/dashboard-components/AlertsPanel";
 import OutlierExplorer from "@/components/dashboard-components/OutlierExplorer";
 import { ErrorNotice } from "@/components/shared-components/QueryStatus";
-import { downloadExport } from "@/lib/api";
+import { ApiError, downloadExport } from "@/lib/api";
 import { useClimateMapFilters, useFutureScenarios, useMapPoints } from "@/hooks/use-climate-map";
 import { useProfileReference } from "@/hooks/use-climate-profile";
 import { useRiskLayers } from "@/hooks/use-dashboard";
 import { toExportParams } from "@/lib/mappers/climate-map";
 import {
-    HEAT_VARIABLE,
-    HEAT_THRESHOLD,
     buildAlerts,
     buildDashboardFilterConfigs,
     countSectors,
@@ -43,6 +41,21 @@ export default function Dashboard() {
 
     const [filters, setFilters] = useState<DashboardFilters | null>(null);
     const [submitted, setSubmitted] = useState<DashboardFilters | null>(null);
+    const [referenceFallback, setReferenceFallback] = useState<{requested: string; used: string; metric: string} | null>(null);
+
+    const initialMetric = reference.data?.variables.find((v) => v.code === "tmp")?.code
+        ?? reference.data?.variables[0]?.code;
+    const historicalVariable = filters?.climateMetric || initialMetric;
+    const historicalAvailabilityParams = useMemo(() => ({
+        data_type: "historical" as const,
+        geography_type: "governorate",
+        variable: historicalVariable,
+    }), [historicalVariable]);
+    const historicalAvailability = useClimateMapFilters(
+        historicalAvailabilityParams,
+        Boolean(historicalVariable),
+    );
+    const historicalYears = historicalAvailability.data?.options.years ?? [];
 
     const monthlyCombos = useMemo(
         () => combos.filter((combo) => combo.temporal_resolution === "monthly"),
@@ -63,17 +76,6 @@ export default function Dashboard() {
         futureAvailabilityParams,
         Boolean(filters?.climateMetric && filters?.scenario && selectedScenarioFamily),
     );
-    const heatAvailabilityParams = useMemo(() => ({
-        data_type: "heat" as const,
-        geography_type: "governorate",
-        variable: HEAT_VARIABLE,
-        scenario_family: selectedScenarioFamily,
-        scenario: filters?.scenario || undefined,
-    }), [filters?.scenario, selectedScenarioFamily]);
-    const heatAvailability = useClimateMapFilters(
-        heatAvailabilityParams,
-        Boolean(filters?.scenario && selectedScenarioFamily),
-    );
     const futureYears = futureAvailability.data?.options.years;
     const projectionYear = useMemo(() => {
         if (!filters || futureAvailability.isFetching || !futureYears?.length) return "";
@@ -83,13 +85,28 @@ export default function Dashboard() {
         const replacement = futureYears.includes(2050) ? 2050 : futureYears[0];
         return replacement === undefined ? "" : String(replacement);
     }, [filters, futureAvailability.isFetching, futureYears]);
-    const displayedFilters = filters ? { ...filters, projectionYear } : null;
+    const referenceYear = useMemo(() => {
+        if (!filters || historicalAvailability.isFetching) return filters?.referenceYear ?? "";
+        if (historicalYears.includes(Number(filters.referenceYear))) return filters.referenceYear;
+        return historicalYears.length ? String(Math.max(...historicalYears)) : "";
+    }, [filters, historicalAvailability.isFetching, historicalYears]);
+    const displayedFilters = filters ? { ...filters, projectionYear, referenceYear } : null;
 
     useEffect(() => {
-        if (!reference.data || !scenarios.data || filters) return;
-        const defaults = defaultDashboardFilters(reference.data, scenarios.data);
+        if (!reference.data || !scenarios.data || filters || historicalAvailability.isFetching) return;
+        const defaults = defaultDashboardFilters(reference.data, scenarios.data, historicalYears);
         queueMicrotask(() => setFilters(defaults));
-    }, [reference.data, scenarios.data, filters]);
+    }, [reference.data, scenarios.data, filters, historicalAvailability.isFetching, historicalYears]);
+
+    useEffect(() => {
+        if (!filters || historicalAvailability.isFetching || filters.referenceYear === referenceYear) return;
+        queueMicrotask(() => {
+            if (filters.referenceYear && referenceYear) {
+                setReferenceFallback({requested: filters.referenceYear, used: referenceYear, metric: filters.climateMetric});
+            }
+            setFilters((prev) => prev ? {...prev, referenceYear} : prev);
+        });
+    }, [filters, historicalAvailability.isFetching, referenceYear]);
 
     useEffect(() => {
         if (!filters || submitted || futureAvailability.isFetching || !projectionYear) return;
@@ -103,36 +120,61 @@ export default function Dashboard() {
     const queries = useMemo(
         () => {
             if (!submitted) return null;
-            const dashboardQueries = toDashboardQueries(submitted, combos);
-            const heatYears = heatAvailability.data?.options.years;
-            const heatIsAvailable = !heatAvailability.isFetching &&
-                heatYears?.includes(dashboardQueries.heat.year);
-            return {...dashboardQueries, heat: heatIsAvailable ? dashboardQueries.heat : null};
+            return toDashboardQueries(submitted, combos);
         },
-        [submitted, combos, heatAvailability.data, heatAvailability.isFetching]
+        [submitted, combos]
     );
     const baseline = useMapPoints(queries?.baseline ?? null);
     const future = useMapPoints(queries?.future ?? null);
-    const heat = useMapPoints(queries?.heat ?? null);
+
+    const latestHistoricalYear = historicalYears.length ? String(Math.max(...historicalYears)) : "";
+    useEffect(() => {
+        if (
+            !submitted || !baseline.isError || historicalAvailability.isFetching ||
+            filters?.climateMetric !== submitted.climateMetric || !latestHistoricalYear ||
+            submitted.referenceYear === latestHistoricalYear || !(baseline.error instanceof ApiError)
+        ) return;
+
+        const errorBody = baseline.error.body as {error?: {code?: string; field?: string}} | undefined;
+        const unavailableField = errorBody?.error?.code === "invalid_selection" &&
+            (errorBody.error.field === "year" || errorBody.error.field === "month");
+        if (!unavailableField) return;
+
+        const requested = submitted.referenceYear;
+        queueMicrotask(() => {
+            setReferenceFallback({requested, used: latestHistoricalYear, metric: submitted.climateMetric});
+            setFilters((prev) => prev ? {...prev, referenceYear: latestHistoricalYear} : prev);
+            setSubmitted((prev) => prev?.referenceYear === requested
+                ? {...prev, referenceYear: latestHistoricalYear}
+                : prev);
+        });
+    }, [submitted, baseline.isError, baseline.error, historicalAvailability.isFetching, filters?.climateMetric, latestHistoricalYear]);
 
 
     const layers = useMemo(() => riskLayers.data?.layers ?? [], [riskLayers.data]);
     const sectors = useMemo(() => toSectorRisks(layers, 6, locale), [layers, locale]);
-    const priority = useMemo(() => toPriorityGovernorates(queries ? heat.data : undefined, 6, locale), [queries, heat.data, locale]);
+    const priority = useMemo(() => toPriorityGovernorates(queries ? future.data : undefined, 6, locale), [queries, future.data, locale]);
     const changes = useMemo(
         () => (queries ? toClimateChanges(baseline.data, future.data, 4, locale) : []),
         [queries, baseline.data, future.data, locale]
     );
 
+    const selectedMetric = reference.data?.variables.find((v) => v.code === submitted?.climateMetric);
+    const selectedMetricName = locale === "ar"
+        ? selectedMetric?.name_ar ?? submitted?.climateMetric ?? ""
+        : locale === "fr"
+            ? selectedMetric?.name_fr || selectedMetric?.name_en || submitted?.climateMetric || ""
+            : selectedMetric?.name_en || submitted?.climateMetric || "";
     const alerts = useMemo(
         () =>
-            submitted ? buildAlerts(priority, {
+            submitted ? buildAlerts(future.data, {
                 year: Number(submitted.projectionYear),
                 month: Number(submitted.month),
                 scenario: submitted.scenario,
+                metric: selectedMetricName,
             }, locale)
                 : [],
-        [submitted, priority, locale]
+        [submitted, future.data, selectedMetricName, locale]
     );
 
     const filterConfigs = useMemo(
@@ -141,13 +183,17 @@ export default function Dashboard() {
             combos,
             futureYears ?? [],
             futureAvailability.isFetching || !futureAvailability.data,
+            historicalYears,
+            historicalAvailability.isFetching,
             locale,
         ),
-        [reference.data, combos, futureYears, futureAvailability.isFetching, futureAvailability.data, locale]
+        [reference.data, combos, futureYears, futureAvailability.isFetching, futureAvailability.data, historicalYears, historicalAvailability.isFetching, locale]
     );
 
-    const handleFilterChange =(id: string, value: string | null) =>
+    const handleFilterChange =(id: string, value: string | null) => {
+        if (id === "climateMetric" || id === "referenceYear") setReferenceFallback(null);
         setFilters((prev) => (prev ? {...prev, [id]: value} : prev));
+    };
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -161,11 +207,11 @@ export default function Dashboard() {
     const exportData = useMutation({
         mutationFn: () => downloadExport("csv", exportParams ?? undefined)
     });
-    const isFetching = baseline.isFetching || future.isFetching || heat.isFetching;
-    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? futureAvailability.error ?? heatAvailability.error ?? baseline.error ?? future.error ?? heat.error;
+    const isFetching = baseline.isFetching || future.isFetching;
+    const loadError = reference.error ?? scenarios.error ?? riskLayers.error ?? futureAvailability.error ?? historicalAvailability.error ?? future.error;
 
     const retry = () => {
-        [reference, scenarios, riskLayers, futureAvailability, heatAvailability, baseline, future, heat].forEach((q) => q.isError && q.refetch());
+        [reference, scenarios, riskLayers, futureAvailability, historicalAvailability, baseline, future].forEach((q) => q.isError && q.refetch());
     }
 
     const subtitle = t("{governorates} governorates | {layers} risk layers | {sectors} sectors", {
@@ -209,15 +255,27 @@ export default function Dashboard() {
                     <RiskLayersBySector sectors={sectors}/>
                     <PriorityGovernorates
                         items={priority}
-                        description={`Governorates ranked by projected days above ${HEAT_THRESHOLD}°C`}
-                        unitLabel={`days above ${HEAT_THRESHOLD}°C`}
+                        description={(() => {
+                            return selectedMetric
+                                ? `Highest projected ${selectedMetricName} by governorate — ${submitted?.scenario}, ${submitted?.month}/${submitted?.projectionYear}`
+                                : "Governorates ranked by the selected projected climate metric";
+                        })()}
+                        unitLabel={selectedMetric?.unit ?? ""}
                     />
                 </div>
                 <div className="grid gap-7 lg:grid-cols-[768fr_384fr]">
                     <ClimateChanges
                         changes={changes}
+                        baselineUnavailable={Boolean(submitted && !submitted.referenceYear) || baseline.isError || (baseline.isSuccess && baseline.data.length === 0)}
+                        isLoading={baseline.isLoading || future.isLoading}
                         description={
-                            submitted ? `Reference ${submitted.referenceYear} → Projected ${submitted.projectionYear}`
+                            submitted && referenceFallback?.used === submitted.referenceYear && referenceFallback.metric === submitted.climateMetric && baseline.isSuccess && baseline.data.length > 0
+                                ? t("Reference year {requested} unavailable; using latest available year {used} → Projected {projectionYear}", {
+                                    requested: referenceFallback.requested,
+                                    used: referenceFallback.used,
+                                    projectionYear: submitted.projectionYear,
+                                })
+                                : submitted ? `Reference ${submitted.referenceYear} → Projected ${submitted.projectionYear}`
                             : ""
                         }
                     />
