@@ -13,11 +13,15 @@ const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}`;
 interface ClimateChangesProps {
     changes: ClimateChange[];
     description: string;
+    baselineUnavailable?: boolean;
+    isLoading?: boolean;
 }
 
 export function ClimateChanges({
                                    changes,
-                                   description = "Reference Year → Projected Year"
+                                   description = "Reference Year → Projected Year",
+                                   baselineUnavailable = false,
+                                   isLoading = false,
                                }: ClimateChangesProps) {
     const {t} = useLocale();
     return (
@@ -25,7 +29,13 @@ export function ClimateChanges({
             title="Largest Climate Changes"
             description={description}
         >
-            {changes.length === 0 ? (
+            {baselineUnavailable ? (
+                    <p className="py-6 text-sm text-gray-500">
+                        {t("Historical data is unavailable for this metric and reference year. Choose a reference year with data to compare climate changes.")}
+                    </p>
+                ) : isLoading ? (
+                    <p className="py-6 text-sm text-gray-500">{t("Loading climate changes…")}</p>
+                ) : changes.length === 0 ? (
                     <p className="py-6 text-sm text-gray-500">{t("No data for the selected year")}</p>
                 ) :
                 (<ul className="flex flex-col gap-5">
