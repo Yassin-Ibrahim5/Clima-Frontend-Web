@@ -159,6 +159,11 @@ export function ProfileRiskMap({shapes, governorateCode}: {shapes?: MarkazFeatur
                 <p className="mt-2 text-xs text-gray-600">{t("Each Markaz is colored by the average valid raster pixel value inside its boundary.")}</p>
                 {layersMutation.isError && <ErrorNotice error={layersMutation.error} onRetry={() => layersMutation.variables && layersMutation.mutate(layersMutation.variables)} />}
                 {markazSummariesQuery.isFetching && <p className="text-xs text-gray-600" role="status">{t("Calculating Markaz risk averages…")}</p>}
+                {markazSummariesQuery.isSuccess && markazSummariesQuery.data.results.length > 0 && markazSummariesQuery.data.results.every((summary) => summary.pixel_count === 0) && (
+                    <p className="rounded-lg bg-white/90 px-4 py-3 text-sm text-gray-700" role="status">
+                        {t("This risk layer has no raster coverage inside the selected governorate.")}
+                    </p>
+                )}
                 {markazSummariesQuery.isError && <ErrorNotice error={markazSummariesQuery.error} onRetry={() => void markazSummariesQuery.refetch()} />}
             </section>
             <aside className="grid min-w-0 content-start gap-5">

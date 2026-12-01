@@ -30,6 +30,17 @@ function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
     return null;
 }
 
+function KeepTooltipsOnTop() {
+    const map = useMap();
+
+    useEffect(() => {
+        const tooltipPane = map.getPane("tooltipPane");
+        if (tooltipPane) tooltipPane.style.zIndex = "1100";
+    }, [map]);
+
+    return null;
+}
+
 export function RiskLeafletMap({
     layers,
     basemaps,
@@ -83,6 +94,7 @@ export function RiskLeafletMap({
             scrollWheelZoom
             className="h-full w-full bg-black"
         >
+            <KeepTooltipsOnTop />
             {basemaps.map((basemap) => (
                 <TileLayer
                     key={basemap}
@@ -125,12 +137,12 @@ export function RiskLeafletMap({
                 </Pane>
             )}
             {outsideMask && (
-                <Pane name="selected-governorate-mask" style={{zIndex: 460}}>
+                <Pane name="selected-governorate-mask" style={{zIndex: 560}}>
                     <GeoJSON data={outsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />
                 </Pane>
             )}
             {markazShapes?.features.length ? (
-                <Pane name="selected-markaz-boundaries" style={{zIndex: 465}}>
+                <Pane name="selected-markaz-boundaries" style={{zIndex: 565}}>
                     {markazShapes.features.map((feature) => {
                         const summary = summaryByMarkaz.get(feature.properties.code);
                         const meanValue = summary?.mean_value;
@@ -148,7 +160,7 @@ export function RiskLeafletMap({
                                     fill: true,
                                 }}
                             >
-                                <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                                <Tooltip sticky opacity={1} pane="tooltipPane" className="markaz-map-tooltip">
                                     <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
                                     <br />
                                     {hasValue && summary && meanValue != null
