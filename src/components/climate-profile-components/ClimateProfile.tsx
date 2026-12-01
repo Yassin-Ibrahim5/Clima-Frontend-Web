@@ -87,7 +87,8 @@ export default function ClimateProfile() {
     const climateScale = useMemo(() => buildScale(
         [referenceValue, projectedValue].filter((value): value is number => value != null && Number.isFinite(value)),
         data?.variable.unit ?? "",
-    ), [data?.variable.unit, projectedValue, referenceValue]);
+        data?.variable.colors,
+    ), [data?.variable.colors, data?.variable.unit, projectedValue, referenceValue]);
 
 
     useEffect(() => {

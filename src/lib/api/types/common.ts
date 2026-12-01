@@ -18,6 +18,7 @@ export interface VariableRef {
     name_en: string;
     name_fr?: string;
     unit: string;
+    colors?: string[];
 }
 
 export interface GovernorateRef {

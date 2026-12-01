@@ -84,7 +84,7 @@ export default function InteractiveClimateMap() {
         return [...historical, ...projected];
     }, [govQuery, areaQuery, climateQuery, govMap.data, areaMap.data, climateMap.data, geo.coords, showGovernorates, showProtected, locale]);
     const unit = points[0]?.unit ?? "";
-    const scale = useMemo(() => buildScale(points.map((point) => point.value), unit), [points, unit]);
+    const scale = useMemo(() => buildScale(points.map((point) => point.value), unit, points[0]?.colors), [points, unit]);
 
     const isFetching = (!!govQuery && govMap.isFetching) || (!!areaQuery && areaMap.isFetching) || (!!climateQuery && climateMap.isFetching);
     const isSettled = (!govQuery || govMap.isSuccess) && (!areaQuery || areaMap.isSuccess) && (!climateQuery || climateMap.isSuccess);
