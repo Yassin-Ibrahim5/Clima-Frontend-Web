@@ -384,7 +384,8 @@ export function toMapPoints(
 }
 
 // ---- Colour scale + legend ---------------------------------------------------------
-export const CLASS_COLORS = ["#F8E9C7", "#BAE2D1", "#41B6C4", "#2C7FB8", "#253494"];
+// Low-to-high climate values use a cool-to-warm ramp that reads clearly on the map.
+export const CLASS_COLORS = ["#2B83BA", "#ABD9E9", "#FFFFBF", "#FDAE61", "#D7191C"];
 export const CLASS_LABELS = ["Very Low", "Low", "Medium", "High", "Very high"];
 
 const fmt = (n: number) => n.toFixed(1);

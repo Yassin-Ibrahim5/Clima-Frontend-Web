@@ -1,4 +1,4 @@
-import { get, patch, post } from "./client";
+import { api, get, patch, post } from "./client";
 import type {
     CreateUserRequest,
     ChangePasswordRequest,
@@ -9,6 +9,8 @@ import type {
     User,
     UploadHistoryResponse,
     UploadHistoryRowsResponse,
+    ApproveUploadResponse,
+    DeclineUploadResponse,
 } from "./types";
 
 export const getCsrfCookie = () => get<{ csrfToken: string }>("/auth/csrf/");
@@ -38,3 +40,12 @@ export const getUploadHistory = (page = 1, signal?: AbortSignal) =>
 
 export const getUploadHistoryRows = (uploadId: number, page = 1, signal?: AbortSignal) =>
     get<UploadHistoryRowsResponse>(`/auth/uploads/${uploadId}/rows/`, { page }, signal);
+
+export const getUploadHistoryRasterPreview = (uploadId: number, signal?: AbortSignal) =>
+    api.get<Blob>(`/auth/uploads/${uploadId}/preview.png`, { responseType: "blob", signal }).then((response) => response.data);
+
+export const approveUploadHistory = (uploadId: number) =>
+    post<ApproveUploadResponse>(`/auth/uploads/${uploadId}/approve/`);
+
+export const declineUploadHistory = (uploadId: number) =>
+    post<DeclineUploadResponse>(`/auth/uploads/${uploadId}/decline/`);

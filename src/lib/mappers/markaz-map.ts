@@ -1,8 +1,8 @@
 import type {Feature, Polygon} from "geojson";
 import type {MarkazClimatePeriodPoint, MarkazFeatureCollection} from "@/lib/api/types/maps";
 import type { LegendItem } from "@/components/shared-components/MapLegend";
+import { CLASS_COLORS } from "@/lib/mappers/climate-map";
 
-const COLORS = ["#F8E9C7", "#BAE2D1", "#41B6C4", "#2C7FB8", "#253494"];
 const LABELS = ["Very low", "Low", "Medium", "High", "Very high"];
 
 export function buildMarkazScale(points: MarkazClimatePeriodPoint[]) {
@@ -12,15 +12,15 @@ export function buildMarkazScale(points: MarkazClimatePeriodPoint[]) {
     }
     const min = Math.min(...values);
     const max = Math.max(...values);
-    const step = (max - min) / COLORS.length;
+    const step = (max - min) / CLASS_COLORS.length;
     const colorFor = (value: number) => {
-        if (step === 0) return COLORS[0];
-        return COLORS[Math.min(COLORS.length - 1, Math.floor((value - min) / step))];
+        if (step === 0) return CLASS_COLORS[0];
+        return CLASS_COLORS[Math.min(CLASS_COLORS.length - 1, Math.floor((value - min) / step))];
     };
     const unit = points[0]?.unit ?? "";
-    const legend = COLORS.map((swatchColor, index) => {
+    const legend = CLASS_COLORS.map((swatchColor, index) => {
         const from = min + step * index;
-        const to = index === COLORS.length - 1 ? max : min + step * (index + 1);
+        const to = index === CLASS_COLORS.length - 1 ? max : min + step * (index + 1);
         return {
             label: LABELS[index],
             range: `${from.toFixed(1)} – ${to.toFixed(1)} ${unit}`.trim(),

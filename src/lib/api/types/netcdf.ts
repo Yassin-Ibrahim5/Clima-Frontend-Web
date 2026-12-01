@@ -77,7 +77,7 @@ export interface ImportNetcdfVariableResult {
 
 export interface ImportNetcdfFileResult {
     filename: string;
-    status: string;
+    status: "success" | "partial" | "dry_run" | "pending_approval" | "error";
     error?: string;
     target: "historical" | "future";
     resolution: string;

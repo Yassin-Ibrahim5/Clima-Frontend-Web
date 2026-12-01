@@ -114,11 +114,12 @@ export interface RiskUploadInput {
 export interface RiskUploadResponse {
   ok: boolean;
   message: string;
-  phase: number;
-  /** e.g. "stored_not_published" */
-  status: string;
-  created: boolean;
-  layer_id: number;
+  phase?: number;
+  /** e.g. "pending_approval" or "published" */
+  status: "pending_approval" | "published" | "stored_not_published";
+  created?: boolean;
+  layer_id?: number;
+  upload_id?: number;
   sector: string;
   sector_name_ar: string;
   subsector: string;
@@ -139,7 +140,7 @@ export interface RiskUploadResponse {
   classification: RiskClassificationBand[];
   is_active: boolean;
   /** Empty string until published. */
-  preview_url: string;
+  preview_url?: string;
 }
 
 // ---- 9.5–9.7 Admin actions (staff / superuser) ------------------------------

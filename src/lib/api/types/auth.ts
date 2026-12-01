@@ -63,6 +63,9 @@ export interface UploadHistoryEntry {
     is_replacement: boolean;
     rows_imported: number;
     imported_at: string | null;
+    is_imported: boolean;
+    is_active: boolean;
+    approval_status: "pending" | "approved" | "declined";
 }
 
 export interface UploadHistoryResponse {
@@ -83,11 +86,31 @@ export interface UploadHistoryRowsResponse {
         rows_imported: number;
         imported_at: string | null;
         is_replacement: boolean;
+        is_pending_approval: boolean;
+        approval_status: "pending" | "approved" | "declined";
     };
     columns: Array<{ key: string; label: string }>;
+    preview_metadata: Record<string, unknown> | null;
     total: number;
     page: number;
     page_size: number;
     pages: number;
     results: Array<{ row_number: number; [key: string]: string | number | null }>;
+}
+
+export interface ApproveUploadResponse {
+    message: string;
+    upload_id: number;
+    is_active: boolean;
+    layer_id?: number;
+    filename?: string;
+    status?: string;
+    rows_processed?: number;
+}
+
+export interface DeclineUploadResponse {
+    message: string;
+    upload_id: number;
+    is_active: boolean;
+    approval_status: "declined";
 }

@@ -22,6 +22,7 @@ import type { sector } from "@/lib/api/types/risk-rasters";
 import { HISTORICAL_CUTOFF_YEAR, SCENARIO_OPTIONS } from "@/lib/risk-map-data";
 import { RoleGate } from "@/components/shared-components/role-gate";
 import {useLocale} from "@/components/shared-components/locale-provider";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 const TEMPORAL_RESOLUTIONS: FilterOption[] = [
   { value: "yearly", label: "Annual" },
@@ -33,6 +34,8 @@ const fieldClassName =
 
 function RiskUploadContent() {
   const {t, locale} = useLocale();
+  const { data: user } = useCurrentUser();
+  const isAdminUploader = user?.role === "admin";
   const [selectedPath, setSelectedPath] = useState<sector[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [year, setYear] = useState("");
@@ -172,8 +175,9 @@ function RiskUploadContent() {
       });
 
       setSuccessMessage(
-        response.message ||
-          `GeoTIFF uploaded successfully (layer ${response.layer_id}).`,
+        response.status === "pending_approval"
+          ? t("Upload submitted for approval. It will be added after a super admin approves it.")
+          : response.message || t("Risk raster uploaded and published."),
       );
     } catch (error) {
       setErrorMessage(
@@ -188,7 +192,9 @@ function RiskUploadContent() {
     <main className="mx-auto w-full min-w-0 max-w-335 px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">
       <PageHeader
         title="RISK DATA UPLOAD"
-        subtitle="Upload a GeoTIFF risk layer and provide its sector and climate metadata."
+        subtitle={isAdminUploader
+          ? "Admin submissions require super admin approval before they are added to the database or shown on the map."
+          : "Upload a GeoTIFF risk layer and provide its sector and climate metadata."}
       />
 
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-7">

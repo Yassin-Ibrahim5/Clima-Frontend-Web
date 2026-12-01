@@ -1,12 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import { getSectorChildren } from "@/lib/api/risk-rasters";
 import type { SectorOption } from "@/lib/risk-map-data";
+import { useLocale } from "@/components/shared-components/locale-provider";
 
 const chipClass =
   "min-h-10 min-w-0 w-full justify-start rounded-xl border border-gray-500 bg-gray-50 px-3 py-2 text-sm font-normal leading-5 whitespace-normal text-gray-950 shadow-none hover:bg-gray-50 hover:text-gray-950 aria-pressed:border-emerald-700 aria-pressed:bg-emerald-600 aria-pressed:text-white aria-pressed:hover:bg-emerald-600 data-[state=on]:bg-emerald-600 data-[state=on]:text-white data-pressed:bg-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2";
@@ -50,6 +51,7 @@ export function SectorFilter({
   onChange,
 }: SectorFilterProps) {
   const labelId = useId();
+  const { t } = useLocale();
   const [path, setPath] = useState<SectorOption[]>([]);
 
   const current = path[path.length - 1];
@@ -107,16 +109,31 @@ export function SectorFilter({
         </Button>
       </div>
 
-      {/* Back row: only when we're inside a sector */}
-      {levelParent && (
-        <button
-          type="button"
-          onClick={() => goTo(levelDepth - 1)}
-          className="flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline"
-        >
-          <ChevronLeft className="size-4" />
-          {levelParent.label}
-        </button>
+      {path.length > 0 && (
+        <nav aria-label={t("Sector navigation")} className="text-sm text-gray-600">
+          <ol className="flex flex-wrap items-center gap-x-1 gap-y-1">
+            {path.map((sector, index) => (
+              <li key={sector.id} className="flex items-center gap-1">
+                {index > 0 && (
+                  <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                )}
+                {index < path.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => goTo(index + 1)}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {sector.label}
+                  </button>
+                ) : (
+                  <span aria-current="location" className="font-medium text-gray-950">
+                    {sector.label}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </nav>
       )}
 
       {showLoading && (

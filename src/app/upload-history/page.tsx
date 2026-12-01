@@ -30,17 +30,16 @@ function UploadHistoryContent() {
         queryFn: ({ signal }) => getUploadHistory(page, signal),
         retry: false,
     });
-
     return (
         <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-10 lg:pr-8 lg:pt-16">
             <PageHeader
-                title={isSuperAdmin ? "Import history" : "My imported data"}
-                subtitle={isSuperAdmin ? "All files successfully saved to the database and the accounts that uploaded them." : "Files successfully saved to the database from your account."}
+                title={isSuperAdmin ? "Review uploads" : "My uploads"}
+                subtitle={isSuperAdmin ? "Approve admin submissions and review imported data." : "Files you uploaded and their approval status."}
             />
 
             <section className="mt-8 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
                 <div className="flex items-center justify-between gap-4 border-b border-gray-100 px-5 py-4 sm:px-6">
-                    <h2 className="font-semibold text-gray-950">{t("Recently imported files")}</h2>
+                    <h2 className="font-semibold text-gray-950">{t("Uploads and approvals")}</h2>
                     <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">
                         {t("{count} files", {count: historyQuery.data?.total ?? 0})}
                     </span>
@@ -51,7 +50,7 @@ function UploadHistoryContent() {
                 ) : historyQuery.isError ? (
                     <p role="alert" className="px-6 py-10 text-center text-sm text-red-700">{t("Could not load upload history.")}</p>
                 ) : historyQuery.data.results.length === 0 ? (
-                    <p className="px-6 py-10 text-center text-sm text-gray-600">{t("There are no successfully imported files yet.")}</p>
+                    <p className="px-6 py-10 text-center text-sm text-gray-600">{t("There are no uploads yet.")}</p>
                 ) : (
                     <>
                         <div className="overflow-x-auto">
@@ -61,8 +60,10 @@ function UploadHistoryContent() {
                                         <th className="px-6 py-3 font-semibold">{t("File")}</th>
                                         {isSuperAdmin && <th className="px-6 py-3 font-semibold">{t("Uploaded by")}</th>}
                                         <th className="px-6 py-3 font-semibold">{t("Type")}</th>
-                                        <th className="px-6 py-3 font-semibold">{t("Rows in database")}</th>
+                                        <th className="px-6 py-3 font-semibold">{t("Status")}</th>
+                                        <th className="px-6 py-3 font-semibold">{t("Rows / preview")}</th>
                                         <th className="px-6 py-3 font-semibold">{t("Imported at")}</th>
+                                        {isSuperAdmin && <th className="px-6 py-3 font-semibold">{t("Approval")}</th>}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -81,13 +82,33 @@ function UploadHistoryContent() {
                                             )}
                                             <td className="px-6 py-4 text-gray-700">{t(UPLOAD_LABELS[item.upload_type])}</td>
                                             <td className="whitespace-nowrap px-6 py-4">
-                                                <Link href={`/upload-history/${item.id}`} className="font-semibold text-emerald-800 hover:text-emerald-950">
-                                                    {t("View {count} rows", {count: item.rows_imported.toLocaleString()})}
-                                                </Link>
+                                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${item.approval_status === "pending" ? "bg-amber-50 text-amber-800" : item.approval_status === "declined" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
+                                                    {t(item.approval_status === "pending" ? "Awaiting approval" : item.approval_status === "declined" ? "Declined" : "Approved")}
+                                                </span>
+                                            </td>
+                                            <td className="whitespace-nowrap px-6 py-4">
+                                                {item.is_imported ? (
+                                                    <Link href={`/upload-history/${item.id}`} className="font-semibold text-emerald-800 hover:text-emerald-950">
+                                                        {t("View {count} rows", {count: item.rows_imported.toLocaleString()})}
+                                                    </Link>
+                                                ) : item.approval_status === "pending" && isSuperAdmin ? (
+                                                    <Link href={`/upload-history/${item.id}`} className="font-semibold text-emerald-800 hover:text-emerald-950">
+                                                        {t("Review data")}
+                                                    </Link>
+                                                ) : <span className="text-gray-500">—</span>}
                                             </td>
                                             <td className="whitespace-nowrap px-6 py-4 text-gray-600">
                                                 {formatImportedAt(item.imported_at)}
                                             </td>
+                                            {isSuperAdmin && (
+                                                <td className="whitespace-nowrap px-6 py-4">
+                                                    {item.approval_status === "pending" ? (
+                                                        <span className="text-gray-600">{t("Review data before approving")}</span>
+                                                    ) : item.approval_status === "declined" ? (
+                                                        <span className="font-medium text-red-700">{t("Declined")}</span>
+                                                    ) : <span className="text-gray-500">—</span>}
+                                                </td>
+                                            )}
                                         </tr>
                                     ))}
                                 </tbody>

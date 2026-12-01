@@ -37,6 +37,13 @@ export const FILTERS: FilterConfig[] = [
 export const HISTORICAL_CUTOFF_YEAR = 2024;
 
 const CLASS_COLORS = ["#F8E9C7", "#B9D99A", "#41B6A6", "#168AAD", "#174A7E"];
+const DEFAULT_RISK_CLASS_LABELS = [
+  "Very Low Risk",
+  "Low Risk",
+  "Moderate Risk",
+  "High Risk",
+  "Very High Risk",
+];
 
 function getText(band: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
@@ -117,7 +124,7 @@ export function getRiskLayerLegend(layer: RiskLayerSummary): LegendItem[] {
       ]);
 
       return {
-        label: label ?? `Class ${index + 1}`,
+        label: label ?? DEFAULT_RISK_CLASS_LABELS[index] ?? `Risk class ${index + 1}`,
         range: bandRange(band),
         swatchColor: color ?? CLASS_COLORS[index % CLASS_COLORS.length],
       };

@@ -13,6 +13,7 @@ import type {
 import { Check, Upload, Loader2, AlertTriangle, Info, FileWarning, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { RoleGate } from "@/components/shared-components/role-gate";
 import {useLocale} from "@/components/shared-components/locale-provider";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 /* ── label maps ────────────────────────────────────────────────────── */
 const TARGETS: Record<string, string> = {
@@ -79,11 +80,12 @@ type Stage = "upload" | "review" | "done";
 
 const STEP_LABELS = ["Upload", "Review", "Import"] as const;
 
-function Stepper({ current }: { current: number }) {
+function Stepper({ current, finalLabel }: { current: number; finalLabel: string }) {
   const {t} = useLocale();
+  const labels = ["Upload", "Review", finalLabel];
   return (
     <ol className="flex items-center mb-6" aria-label={t("Import steps")}>
-      {STEP_LABELS.map((label, i) => {
+      {labels.map((label, i) => {
         const stepNum = i + 1;
         const isDone = stepNum < current;
         const isNow = stepNum === current;
@@ -162,7 +164,10 @@ function NetcdfUploadContent() {
     return o;
   }, [optTarget, optRes, optSource, optMode, optReplace]);
 
-  const currentStep = stage === "upload" ? 1 : stage === "review" ? 2 : 4;
+  const { data: user } = useCurrentUser();
+  const isAdminUploader = user?.role === "admin";
+  const finalStepLabel = isAdminUploader ? "Submit for approval" : "Import";
+  const currentStep = stage === "upload" ? 1 : stage === "review" ? 2 : 3;
   const hasInvalidRows = draftRows.some(({ values }) => !isValidReviewRow(values, previewResult?.resolution, previewResult?.calendar));
 
   /* ── 2) preview ─────────────────────────────────────────────────── */
@@ -262,7 +267,8 @@ function NetcdfUploadContent() {
         : [];
     });
     setErrorText(null);
-    setBusyText(t("Importing…"));
+    const actionLabel = isAdminUploader ? t("Submitting for approval…") : t("Importing…");
+    setBusyText(actionLabel);
     try {
       const body = {
         ...buildOptions(uploadData.filename),
@@ -325,10 +331,12 @@ function NetcdfUploadContent() {
         {t("Climate Data Import")}
       </h1>
       <p className="text-gray-500 mb-7">
-        {t("Upload a NetCDF file, review what will be saved, then confirm the import.")}
+        {t(isAdminUploader
+          ? "Upload a NetCDF file, review the rows, and submit them for super admin approval."
+          : "Upload a NetCDF file, review what will be saved, then confirm the import.")}
       </p>
 
-      <Stepper current={currentStep} />
+      <Stepper current={currentStep} finalLabel={finalStepLabel} />
 
       {busyText && (
         <div className="flex items-center gap-2.5 text-gray-500 py-1.5 mb-3">
@@ -544,7 +552,11 @@ function NetcdfUploadContent() {
                 onClick={doImport}
                 className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-lg px-5 py-2.5 text-sm transition-colors"
               >
-                {busyText === t("Importing…") ? t("Importing…") : t("Import {count} rows to database", {count: fmt(draftRows.length)})}
+                {busyText === t("Importing…") || busyText === t("Submitting for approval…")
+                  ? busyText
+                  : isAdminUploader
+                    ? t("Submit {count} rows for approval", {count: fmt(draftRows.length)})
+                    : t("Import {count} rows to database", {count: fmt(draftRows.length)})}
               </button>
               {hasInvalidRows && (
                 <span className="self-center text-sm text-amber-700">
@@ -559,15 +571,27 @@ function NetcdfUploadContent() {
       {/* ── Stage 3: Done ────────────────────────────────────────── */}
       {stage === "done" && doneResult && (
         <section className="bg-white border border-gray-200 rounded-xl p-6 mb-4">
-          <h2 className="text-lg font-semibold mb-3">{t("Import complete")}</h2>
-          <div className="text-4xl font-semibold tabular-nums leading-tight mb-2">
-            {fmt(doneResult.rows_processed)} <span className="text-base font-normal text-gray-500">{t("rows")}</span>
-          </div>
-          <p className="text-sm text-gray-700 mb-3">
-            {doneResult.variables?.map((v) => v.code).join(", ")} ·{" "}
-            {doneResult.years?.[0]}
-            {doneResult.years?.length > 1 ? ` – ${doneResult.years[doneResult.years.length - 1]}` : ""}
-          </p>
+          {doneResult.status === "pending_approval" ? (
+            <>
+              <h2 className="text-lg font-semibold mb-3">{t("Submitted for approval")}</h2>
+              <p className="text-sm text-gray-700 mb-3">
+                {t("Your climate data is waiting for a super admin to approve it before it is added to the database.")}
+              </p>
+              <p className="text-sm text-gray-500">{uploadData?.original_filename}</p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-lg font-semibold mb-3">{t("Import complete")}</h2>
+              <div className="text-4xl font-semibold tabular-nums leading-tight mb-2">
+                {fmt(doneResult.rows_processed)} <span className="text-base font-normal text-gray-500">{t("rows")}</span>
+              </div>
+              <p className="text-sm text-gray-700 mb-3">
+                {doneResult.variables?.map((v) => v.code).join(", ")} ·{" "}
+                {doneResult.years?.[0]}
+                {doneResult.years?.length > 1 ? ` – ${doneResult.years[doneResult.years.length - 1]}` : ""}
+              </p>
+            </>
+          )}
 
           {/* warnings / notes */}
           {Object.entries(doneResult.governorates_without_data || {}).map(([code, govs]) => (
@@ -580,7 +604,7 @@ function NetcdfUploadContent() {
               {t("{count} incomplete periods were dropped.", {count: fmt(doneResult.incomplete_periods_dropped)})}
             </Note>
           )}
-          {optDelete && <Note variant="info">{t("File deleted from server.")}</Note>}
+          {doneResult.status !== "pending_approval" && optDelete && <Note variant="info">{t("File deleted from server.")}</Note>}
 
           <div className="mt-5">
             <button
