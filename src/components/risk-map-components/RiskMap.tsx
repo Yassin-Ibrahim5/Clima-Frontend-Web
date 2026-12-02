@@ -3,6 +3,7 @@
 import type {SectorOption} from "@/lib/risk-map-data";
 import {
     FILTERS,
+    getCoastalSelection,
     getRiskLayerLegend,
     getRiskLayerLegendTitle,
     HISTORICAL_CUTOFF_YEAR,
@@ -21,6 +22,9 @@ import {LayerPicker} from "@/components/climate-map-components/LayerPicker";
 import {MapLegend} from "@/components/shared-components/MapLegend";
 import {ErrorNotice} from "@/components/shared-components/QueryStatus";
 import type {Basemap} from "@/lib/geo/basemaps";
+import type {CoastalStructureCollection} from "@/lib/geo/coastal-structures";
+import type {FloodStructureCollection} from "@/lib/geo/flood-structures";
+import {useLocale} from "@/components/shared-components/locale-provider";
 import {
     getAvailableYearInSubSector,
     getAvailableRiskScenarios,
@@ -45,15 +49,18 @@ const initialFilters: Record<string, string | null> = Object.fromEntries(
     FILTERS.map((filter) => [filter.id, ""]),
 );
 
-type RiskMapLayer = "osm" | "satellite" | "black" | "png";
+type RiskMapLayer = "osm" | "satellite" | "black" | "png" | "wave-structures" | "flood-structures";
 const RISK_MAP_LAYERS: {id: RiskMapLayer; label: string}[] = [
     {id: "osm", label: "OpenStreetMap"},
     {id: "satellite", label: "Google Satellite"},
     {id: "black", label: "Black Background"},
     {id: "png", label: "Risk Raster (PNG)"},
+    {id: "wave-structures", label: "Wave Coastal Structures"},
+    {id: "flood-structures", label: "Flood Structures"},
 ];
 
 export default function RiskMap() {
+    const {t} = useLocale();
     const sectorsQuery = useQuery({
         queryKey: ROOT_SECTORS_QUERY_KEY,
         queryFn: ({signal}) => getRootSectors(signal),
@@ -66,7 +73,43 @@ export default function RiskMap() {
     const [selectedSector, setSelectedSector] = useState<SectorOption | null>(
         null,
     );
-    const [mapLayers, setMapLayers] = useState<RiskMapLayer[]>(["osm", "png"]);
+    const coastalSelection = getCoastalSelection(selectedSector);
+    const visibleMapLayers = coastalSelection.isCoastal
+        ? RISK_MAP_LAYERS
+        : RISK_MAP_LAYERS.filter((layer) => !["wave-structures", "flood-structures"].includes(layer.id));
+    const waveStructuresQuery = useQuery<CoastalStructureCollection>({
+        queryKey: ["risk-map", "wave-coastal-structures", "mediterranean"],
+        queryFn: async ({signal}) => {
+            const response = await fetch(
+                "/geo/coastal-structures-mediterranean.geojson",
+                {signal},
+            );
+            if (!response.ok) {
+                throw new Error("Could not load coastal structure points.");
+            }
+            return await response.json() as CoastalStructureCollection;
+        },
+        enabled: coastalSelection.isCoastal,
+        staleTime: Infinity,
+    });
+    const floodStructuresQuery = useQuery<FloodStructureCollection>({
+        queryKey: ["risk-map", "flood-structures", "mediterranean"],
+        queryFn: async ({signal}) => {
+            const response = await fetch(
+                "/geo/flood-structures-mediterranean.geojson",
+                {signal},
+            );
+            if (!response.ok) {
+                throw new Error("Could not load flood structure points.");
+            }
+            return await response.json() as FloodStructureCollection;
+        },
+        enabled: coastalSelection.isCoastal,
+        staleTime: Infinity,
+    });
+    const [mapLayers, setMapLayers] = useState<RiskMapLayer[]>([
+        "osm", "png", "wave-structures", "flood-structures",
+    ]);
 
     const yearsQuery = useQuery({
         queryKey: ["risk-map", "subsector-years", selectedSector?.apiId],
@@ -361,6 +404,53 @@ console.log("Error:", summariesQuery.error);
                             {layersMutation.data.count === 1 ? "" : "s"} found.
                         </p>
                     )}
+                    {coastalSelection.isCoastal && (
+                        <div
+                            className="mb-3 rounded-xl border border-teal-900/15 bg-white/90 px-4 py-3 text-sm text-gray-800 shadow-sm"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            {waveStructuresQuery.isError || floodStructuresQuery.isError ? (
+                                <p>{t("Could not load Mediterranean vector structures.")}</p>
+                            ) : waveStructuresQuery.isFetching || floodStructuresQuery.isFetching ? (
+                                <p>{t("Loading vector structure points…")}</p>
+                            ) : coastalSelection.sea === "red-sea" ? (
+                                <p>{t("Neither supplied vector layer contains Red Sea structure records yet.")}</p>
+                            ) : !mapLayers.includes("wave-structures") && !mapLayers.includes("flood-structures") ? (
+                                <p>{t("Both vector structure layers are hidden. Turn on a structure layer to show it.")}</p>
+                            ) : (
+                                <>
+                                    <p className="font-medium">
+                                        {t("Visible vector records: {waveCount} wave structures and {floodCount} flood structures. Click a point for details.", {
+                                            waveCount: mapLayers.includes("wave-structures")
+                                                ? waveStructuresQuery.data?.features.length ?? 0
+                                                : 0,
+                                            floodCount: mapLayers.includes("flood-structures")
+                                                ? floodStructuresQuery.data?.features.length ?? 0
+                                                : 0,
+                                        })}
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-600">
+                                        {t("Each point marks a source structure midpoint. Click a point to see its data and animate its line; click the line to return to the point. Photos are not included in the supplied files.")}
+                                    </p>
+                                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                                        {mapLayers.includes("wave-structures") && (
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span className="size-2 rounded-full bg-[#0e7490]" aria-hidden="true" />
+                                                {t("Wave Coastal Structures")}
+                                            </span>
+                                        )}
+                                        {mapLayers.includes("flood-structures") && (
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <span className="size-2 rounded-full bg-[#d97706]" aria-hidden="true" />
+                                                {t("Flood Structures")}
+                                            </span>
+                                        )}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    )}
                     <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-black">
                         <RiskLeafletMap
                             layers={displayedLayers}
@@ -369,6 +459,11 @@ console.log("Error:", summariesQuery.error);
                             )}
                             showBlack={mapLayers.includes("black")}
                             showPng={mapLayers.includes("png")}
+                            showWaveStructures={coastalSelection.isCoastal && mapLayers.includes("wave-structures")}
+                            showFloodStructures={coastalSelection.isCoastal && mapLayers.includes("flood-structures")}
+                            coastalSea={coastalSelection.sea}
+                            waveStructures={waveStructuresQuery.data}
+                            floodStructures={floodStructuresQuery.data}
                         />
                         {layersMutation.isPending && (
                             <div
@@ -426,9 +521,15 @@ console.log("Error:", summariesQuery.error);
                 <aside className="grid min-w-0 gap-5 md:grid-cols-1 md:items-start xl:w-[22rem] xl:shrink-0">
                     <LayerPicker
                         title="Risk Map Layers"
-                        layers={RISK_MAP_LAYERS}
+                        layers={visibleMapLayers}
                         value={mapLayers}
-                        onValueChange={setMapLayers}
+                        onValueChange={(selectedLayers) => {
+                            const visibleLayerIds = new Set(visibleMapLayers.map((layer) => layer.id));
+                            setMapLayers((current) => [
+                                ...selectedLayers,
+                                ...current.filter((layer) => !visibleLayerIds.has(layer)),
+                            ]);
+                        }}
                         allowEmpty
                     />
                     {isHistoricalYear && (

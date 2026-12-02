@@ -27,6 +27,7 @@ function toSectorOption(
     label: child.name_en,
     apiId: child.id,
     rootApiId: parent.rootApiId ?? parent.apiId,
+    ancestors: [...(parent.ancestors ?? []), { id: parent.id, label: parent.label }],
   };
 }
 
@@ -66,11 +67,22 @@ export function SectorFilter({
   const levelParent = levelDepth > 0 ? path[levelDepth - 1] : undefined;
   const levelQuery = useSectorChildren(levelParent);
 
+  const localCoastalChildren: SectorOption[] =
+    levelParent?.id === "coastal_infrastructure" && levelParent.apiId === undefined
+      ? [
+          { id: "mediterranean_sea", label: "Mediterranean Sea" },
+          { id: "red_sea", label: "Red Sea" },
+        ].map((child) => ({
+          ...child,
+          ancestors: [...(levelParent.ancestors ?? []), { id: levelParent.id, label: levelParent.label }],
+        }))
+      : [];
   const items: SectorOption[] =
     levelParent === undefined
       ? sectors
-      : (levelQuery.data?.children.map((c) => toSectorOption(c, levelParent)) ??
-        []);
+      : levelParent.id === "coastal_infrastructure" && levelParent.apiId === undefined
+        ? localCoastalChildren
+        : (levelQuery.data?.children.map((c) => toSectorOption(c, levelParent)) ?? []);
 
   const activeId = current?.id ?? selected;
 

@@ -4,12 +4,40 @@ import "leaflet/dist/leaflet.css";
 import {useEffect, useMemo, useState} from "react";
 import {GeoJSON, ImageOverlay, MapContainer, Pane, Rectangle, TileLayer, Tooltip, useMap} from "react-leaflet";
 import type {LatLngBounds} from "leaflet";
-import {geoJSON as leafletGeoJSON} from "leaflet";
+import {geoJSON as leafletGeoJSON, latLngBounds} from "leaflet";
 import type {MarkazFeatureCollection, RiskLayerSummary, RiskMarkazSummary} from "@/lib/api";
 import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
 import {MAP_SCOPE_BOUNDS, MAP_SCOPE_CENTER} from "@/lib/geo/map-scope";
 import {EgyptAndSeasMask, LockToMapScope} from "@/components/shared-components/EgyptBounds";
 import {buildMarkazOutsideMask} from "@/lib/mappers/markaz-map";
+import {CoastalStructureMarkers} from "@/components/risk-map-components/CoastalStructureMarkers";
+import {FloodStructureMarkers} from "@/components/risk-map-components/FloodStructureMarkers";
+import type {CoastalStructureCollection} from "@/lib/geo/coastal-structures";
+import type {FloodStructureCollection} from "@/lib/geo/flood-structures";
+import type {CoastalSea} from "@/lib/risk-map-data";
+
+function FocusCoastalSea({
+    sea,
+    selectedBounds,
+}: {
+    sea: CoastalSea | null;
+    selectedBounds?: LatLngBounds;
+}) {
+    const map = useMap();
+
+    useEffect(() => {
+        if (sea === null && selectedBounds?.isValid()) return;
+        const bounds = sea === "mediterranean"
+            ? latLngBounds([[29.65, 24.5], [32.45, 34.8]])
+            : sea === "red-sea"
+                ? latLngBounds([[21.7, 32.5], [30.1, 37.5]])
+                : latLngBounds(MAP_SCOPE_BOUNDS);
+
+        map.fitBounds(bounds, {padding: [24, 24], maxZoom: sea ? 8 : 6});
+    }, [map, sea, selectedBounds]);
+
+    return null;
+}
 
 function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
     const map = useMap();
@@ -37,6 +65,11 @@ export function RiskLeafletMap({
     showPng,
     markazShapes,
     markazRiskSummaries,
+    showWaveStructures = false,
+    showFloodStructures = false,
+    coastalSea = null,
+    waveStructures,
+    floodStructures,
 }: {
     layers: RiskLayerSummary[];
     basemaps: Basemap[];
@@ -44,6 +77,11 @@ export function RiskLeafletMap({
     showPng: boolean;
     markazShapes?: MarkazFeatureCollection;
     markazRiskSummaries?: RiskMarkazSummary[];
+    showWaveStructures?: boolean;
+    showFloodStructures?: boolean;
+    coastalSea?: CoastalSea | null;
+    waveStructures?: CoastalStructureCollection;
+    floodStructures?: FloodStructureCollection;
 }) {
     const [mountId, setMountId] = useState<number | null>(null);
     const selectedBounds = useMemo(
@@ -97,6 +135,7 @@ export function RiskLeafletMap({
             ) : (
                 <LockToMapScope/>
             )}
+            <FocusCoastalSea sea={coastalSea} selectedBounds={selectedBounds}/>
             {(basemaps.length > 0 || showPng) && (
                 <EgyptAndSeasMask showMask={!basemaps.includes("satellite")}/>
             )}
@@ -124,6 +163,12 @@ export function RiskLeafletMap({
                     )}
                 </Pane>
             )}
+            {showWaveStructures && coastalSea !== "red-sea" && waveStructures?.features.length ? (
+                <CoastalStructureMarkers data={waveStructures}/>
+            ) : null}
+            {showFloodStructures && coastalSea !== "red-sea" && floodStructures?.features.length ? (
+                <FloodStructureMarkers data={floodStructures}/>
+            ) : null}
             {outsideMask && (
                 <Pane name="selected-governorate-mask" style={{zIndex: 460}}>
                     <GeoJSON data={outsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />

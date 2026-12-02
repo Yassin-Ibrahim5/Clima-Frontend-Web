@@ -7,9 +7,35 @@ export interface SectorOption {
   label: string;
   apiId?: number;
   rootApiId?: number;
+  ancestors?: { id: string; label: string }[];
+}
+
+export type CoastalSea = "mediterranean" | "red-sea";
+
+export function getCoastalSelection(sector: SectorOption | null): {
+  isCoastal: boolean;
+  sea: CoastalSea | null;
+} {
+  if (!sector) return { isCoastal: false, sea: null };
+
+  const path = [...(sector.ancestors ?? []), sector];
+  const normalizedPath = path.map((item) =>
+    `${item.id} ${item.label}`.toLowerCase().replace(/[_-]+/g, " "),
+  );
+  const isCoastal = normalizedPath.some((item) => item.includes("coastal infrastructure"));
+  const hasMediterranean = normalizedPath.some((item) =>
+    item.includes("mediterranean sea"),
+  );
+  const hasRedSea = normalizedPath.some((item) => item.includes("red sea"));
+
+  return {
+    isCoastal,
+    sea: hasMediterranean ? "mediterranean" : hasRedSea ? "red-sea" : null,
+  };
 }
 
 export const SECTORS: SectorOption[] = [
+  { id: "coastal_infrastructure", label: "Coastal Infrastructure" },
   { id: "tourism", label: "Tourism" },
   { id: "agriculture", label: "Agriculture" },
   { id: "technology", label: "Technology" },
