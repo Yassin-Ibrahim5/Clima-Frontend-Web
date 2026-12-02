@@ -121,13 +121,11 @@ export function ComparisonSideCard({
     const geographyOptions: FilterOption[] = [
         {
             value: ALL_COMPARISON_FILTER_VALUE,
-            label: t("All matching locations ({count} records)", {
-                count: availableGeographies.reduce((total, item) => total + item.record_count, 0).toLocaleString(),
-            }),
+            label: t("All matching locations"),
         },
         ...availableGeographies.map((item) => ({
             value: item.geography_code,
-            label: `${locale === "ar" ? item.name_ar : item.name_en} (${item.record_count.toLocaleString()})`,
+            label: locale === "ar" ? item.name_ar : item.name_en,
         })),
     ];
     const selectedLocationParams = side.geographyCode && side.geographyCode !== ALL_COMPARISON_FILTER_VALUE

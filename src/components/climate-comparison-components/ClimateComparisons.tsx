@@ -30,6 +30,7 @@ import {ComparisonChartsSection} from "@/components/climate-comparison-component
 import {ComparisonOverviewCard} from "@/components/climate-comparison-components/ComparisonOverviewCard";
 import {useLocale} from "@/components/shared-components/locale-provider";
 import {ComparisonAnalyticsCard} from "@/components/climate-comparison-components/ComparisonAnalyticsCard";
+import {ComparisonMapCard} from "@/components/climate-comparison-components/ComparisonMapCard";
 import type {CompareRequest} from "@/lib/api";
 import {cn} from "@/lib/utils";
 
@@ -493,6 +494,8 @@ export default function ClimateComparisons() {
                         unit={data.variable.unit}
                         variableName={data.variable.name_en || data.variable.code}
                     />
+
+                    <ComparisonMapCard data={data} />
 
                     {/* Table & Analytics */}
                     <div className="grid gap-6 lg:grid-cols-[65fr_35fr]">

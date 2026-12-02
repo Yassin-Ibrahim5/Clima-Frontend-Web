@@ -207,6 +207,16 @@ export interface CompareSideResult {
     /** Absent on the baseline side. */
     vs_baseline?: CompareVsBaseline;
     ensemble?: CompareEnsemble;
+    /** Per-location values used only by the comparison map. */
+    location_values?: CompareLocationValue[];
+}
+
+export interface CompareLocationValue {
+    code: string;
+    name_ar: string;
+    name_en: string;
+    geography_type: "governorate" | "protected_area";
+    average: number;
 }
 
 export interface CompareResponse {
