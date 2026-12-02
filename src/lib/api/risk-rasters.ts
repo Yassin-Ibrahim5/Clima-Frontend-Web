@@ -13,9 +13,13 @@ import type {
   AvailableRiskScenariosResponse,
   RiskGovernorateSummariesResponse,
   RiskMarkazSummariesResponse,
+  RiskComparisonResponse,
   rootSectorResponse,
   sectorChildrenResponse,
 } from "./types";
+
+export const compareRiskLayers = (layerIds: [number, number], signal?: AbortSignal) =>
+  api.post<RiskComparisonResponse>("/risk-rasters/compare/", {layer_ids: layerIds}, {signal}).then((response) => response.data);
 
 export const ROOT_SECTORS_QUERY_KEY = ["risk-map", "root-sectors"] as const;
 
@@ -109,8 +113,10 @@ export const getRiskLayer = (layerId: number, signal?: AbortSignal) =>
  * base URL so it works through the Next.js proxy (the API's `preview_url`
  * is an absolute http://localhost:8000 URL).
  */
-export const getRiskLayerPreviewUrl = (layerId: number) =>
-  `${api.defaults.baseURL}/risk-rasters/layer/${layerId}/preview.png`;
+export const getRiskLayerPreviewUrl = (layerId: number, range?: {min: number; max: number}) => {
+  const query = range ? `?vmin=${encodeURIComponent(range.min)}&vmax=${encodeURIComponent(range.max)}` : "";
+  return `${api.defaults.baseURL}/risk-rasters/layer/${layerId}/preview.png${query}`;
+};
 
 /** Stores the raster without publishing it. */
 export const uploadRiskRaster = (input: RiskUploadInput) => {
@@ -163,6 +169,6 @@ export const getRiskMarkazSummaries = (
 ) =>
   get<RiskMarkazSummariesResponse>(
     `/risk-rasters/layer/${layerId}/markaz-summaries/`,
-    {governorate},
+    { governorate },
     signal,
   );

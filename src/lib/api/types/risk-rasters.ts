@@ -46,6 +46,7 @@ export interface RiskLayersParams {
 
 export interface RiskLayerSummary extends RiskLayerNames {
   is_active: boolean;
+  raster_file_exists?: boolean;
   scaled_min: number;
   scaled_max: number;
   classification: RiskClassificationBand[];
@@ -55,6 +56,7 @@ export interface RiskLayerSummary extends RiskLayerNames {
   bounds: RiskBounds;
   /** Leaflet order: [[south, west], [north, east]]. */
   leaflet_bounds: [[number, number], [number, number]] | null;
+  metadata?: Record<string, unknown>;
 }
 
 export interface RiskLayersResponse {
@@ -235,6 +237,25 @@ export interface RiskGovernorateSummariesResponse {
   count: number;
   cached: boolean;
   results: RiskGovernorateSummary[];
+}
+
+export interface RiskComparisonResponse {
+  layers: Array<{
+    layer_id: number;
+    statistics: {
+      valid_pixel_count: number;
+      minimum: number;
+      maximum: number;
+      mean: number;
+      standard_deviation: number;
+      class_distribution: Array<RiskClassDistribution>;
+      governorates: Array<{code: string; name_en: string; name_ar: string; mean: number | null; valid_pixel_count: number}>;
+    };
+  }>;
+  mean_difference: number;
+  mean_percentage_change: number | null;
+  same_risk_metric: boolean;
+  common_grid: {crs: string; width: number; height: number; pixel_size_x: number; pixel_size_y: number; bounds: [number, number, number, number]; resampling: [string, string]};
 }
 
 export interface RiskMarkazSummary {

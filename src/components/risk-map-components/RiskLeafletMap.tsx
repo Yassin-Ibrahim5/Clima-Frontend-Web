@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import {useEffect, useMemo, useState} from "react";
 import {GeoJSON, ImageOverlay, MapContainer, Pane, Rectangle, TileLayer, Tooltip, useMap} from "react-leaflet";
 import type {LatLngBounds} from "leaflet";
+import type {Map as LeafletMap} from "leaflet";
 import {geoJSON as leafletGeoJSON, latLngBounds} from "leaflet";
 import type {MarkazFeatureCollection, RiskLayerSummary, RiskMarkazSummary} from "@/lib/api";
 import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
@@ -15,6 +16,35 @@ import {FloodStructureMarkers} from "@/components/risk-map-components/FloodStruc
 import type {CoastalStructureCollection} from "@/lib/geo/coastal-structures";
 import type {FloodStructureCollection} from "@/lib/geo/flood-structures";
 import type {CoastalSea} from "@/lib/risk-map-data";
+
+const comparisonMapGroups = new Map<string, Set<LeafletMap>>();
+
+function SyncMapNavigation({group}: {group: string}) {
+    const map = useMap();
+    useEffect(() => {
+        const maps = comparisonMapGroups.get(group) ?? new Set<LeafletMap>();
+        maps.add(map);
+        comparisonMapGroups.set(group, maps);
+        const sync = () => {
+            const center = map.getCenter();
+            const zoom = map.getZoom();
+            maps.forEach((other) => {
+                if (other === map) return;
+                const otherCenter = other.getCenter();
+                if (Math.abs(otherCenter.lat - center.lat) > 1e-7 || Math.abs(otherCenter.lng - center.lng) > 1e-7 || other.getZoom() !== zoom) {
+                    other.setView(center, zoom, {animate: false});
+                }
+            });
+        };
+        map.on("moveend", sync);
+        return () => {
+            map.off("moveend", sync);
+            maps.delete(map);
+            if (!maps.size) comparisonMapGroups.delete(group);
+        };
+    }, [group, map]);
+    return null;
+}
 
 function FocusCoastalSea({
     sea,
@@ -81,6 +111,8 @@ export function RiskLeafletMap({
     coastalSea = null,
     waveStructures,
     floodStructures,
+    syncGroup,
+    onRasterError,
 }: {
     layers: RiskLayerSummary[];
     basemaps: Basemap[];
@@ -93,6 +125,8 @@ export function RiskLeafletMap({
     coastalSea?: CoastalSea | null;
     waveStructures?: CoastalStructureCollection;
     floodStructures?: FloodStructureCollection;
+    syncGroup?: string;
+    onRasterError?: () => void;
 }) {
     const [mountId, setMountId] = useState<number | null>(null);
     const selectedBounds = useMemo(
@@ -133,6 +167,7 @@ export function RiskLeafletMap({
             className="h-full w-full bg-black"
         >
             <KeepTooltipsOnTop />
+            {syncGroup ? <SyncMapNavigation group={syncGroup}/> : null}
             {basemaps.map((basemap) => (
                 <TileLayer
                     key={basemap}
@@ -170,6 +205,7 @@ export function RiskLeafletMap({
                                 bounds={layer.leaflet_bounds}
                                 opacity={0.8}
                                 zIndex={10}
+                                eventHandlers={{error: () => onRasterError?.()}}
                             />
                         ) : null,
                     )}
