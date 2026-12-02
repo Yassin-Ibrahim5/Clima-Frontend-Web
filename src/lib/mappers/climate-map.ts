@@ -64,6 +64,7 @@ export interface RawPoint {
     geography_type?: GeographyType;
     lat?: number | null;
     lon?: number | null;
+    colors?: string[];
 }
 
 export interface MapPoint {
@@ -74,6 +75,7 @@ export interface MapPoint {
     lon: number;
     value: number;
     unit: string;
+    colors?: string[];
 }
 
 export type CoordsLookup = Record<GeographyType, Map<string, [number, number]>>;
@@ -378,14 +380,14 @@ export function toMapPoints(
         const pos: [number, number] | undefined =
             lat != null && lon != null ? [lat, lon] : pointCoords.get(p.code);
         return pos
-            ? [{geography: pointGeography, code: p.code, name: locale === "ar" ? p.name_ar ?? p.name_en : locale === "fr" ? p.name_fr ?? p.name_en : p.name_en, lat: pos[0], lon: pos[1], value: p.value, unit: p.unit}]
+            ? [{geography: pointGeography, code: p.code, name: locale === "ar" ? p.name_ar ?? p.name_en : locale === "fr" ? p.name_fr ?? p.name_en : p.name_en, lat: pos[0], lon: pos[1], value: p.value, unit: p.unit, colors: p.colors}]
             : [];
     });
 }
 
 // ---- Colour scale + legend ---------------------------------------------------------
-// Low-to-high climate values use a cool-to-warm ramp that reads clearly on the map.
-export const CLASS_COLORS = ["#2B83BA", "#ABD9E9", "#FFFFBF", "#FDAE61", "#D7191C"];
+// Fallback ramp from blue-green to orange-red when the API provides no metric palette.
+export const CLASS_COLORS = ["#0D9488", "#2DD4BF", "#FACC15", "#F97316", "#DC2626"];
 export const CLASS_LABELS = ["Very Low", "Low", "Medium", "High", "Very high"];
 
 const fmt = (n: number) => n.toFixed(1);
@@ -394,23 +396,24 @@ const fmt = (n: number) => n.toFixed(1);
  * The API sends no classification for these maps, so the scale is 5 equal
  * intervals between the min and max of the values currently shown.
  */
-export function buildScale(values: number[], unit: string) {
+export function buildScale(values: number[], unit: string, colors?: string[]) {
+    const palette = Array.isArray(colors) && colors.length > 0 ? colors : CLASS_COLORS;
     if (values.length === 0) {
-        return {colorFor: () => CLASS_COLORS[0], legend: [] as LegendItem[]};
+        return {colorFor: () => palette[0], legend: [] as LegendItem[]};
     }
     const min = Math.min(...values);
     const max = Math.max(...values);
-    const step = (max - min) / CLASS_COLORS.length;
+    const step = (max - min) / palette.length;
     const classOf = (v: number) =>
-        step === 0 ? 0 : Math.min(CLASS_COLORS.length - 1, Math.floor((v - min) / step));
+        step === 0 ? 0 : Math.min(palette.length - 1, Math.floor((v - min) / step));
 
-    const legend: LegendItem[] = CLASS_COLORS.map((color, i) => ({
-        label: CLASS_LABELS[i],
+    const legend: LegendItem[] = palette.map((color, i) => ({
+        label: CLASS_LABELS[i] ?? `Class ${i + 1}`,
         range: `${fmt(min + step * i)} - ${fmt(min + step * (i + 1))} ${unit}`.trim(),
         swatchColor: color,
     }));
 
-    return {colorFor: (v: number) => CLASS_COLORS[classOf(v)], legend};
+    return {colorFor: (v: number) => palette[classOf(v)], legend};
 }
 
 // Governorate boundaries (polygons)

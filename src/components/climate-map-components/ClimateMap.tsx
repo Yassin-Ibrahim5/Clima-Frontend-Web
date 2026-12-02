@@ -190,7 +190,7 @@ export function ClimateMap({ points, colorFor, basemaps, hasVisibleLayers, shape
                     data={f}
                     style={{ color: "#9CA3AF", weight: 1, fillColor: "#E5E7EB", fillOpacity: 0.35 }}
                 >
-                    <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                    <Tooltip sticky opacity={1} pane="tooltipPane" className="markaz-map-tooltip">
                         <strong>{f.properties.name_en}</strong>
                         <br />
                         No data
@@ -219,7 +219,7 @@ export function ClimateMap({ points, colorFor, basemaps, hasVisibleLayers, shape
                                 (e.propagatedFrom as Path | undefined)?.setStyle({ weight: baseWeight }),
                         }}
                     >
-                        <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                        <Tooltip sticky opacity={1} pane="tooltipPane" className="markaz-map-tooltip">
                             <strong>{point.name}</strong>
                             <br />
                             {point.value.toFixed(1)} {point.unit}
@@ -247,7 +247,7 @@ export function ClimateMap({ points, colorFor, basemaps, hasVisibleLayers, shape
                             mouseout: (e) => (e.propagatedFrom as Path | undefined)?.setStyle({weight: baseWeight}),
                         }}
                     >
-                        <Tooltip sticky opacity={1} className="markaz-map-tooltip">
+                        <Tooltip sticky opacity={1} pane="tooltipPane" className="markaz-map-tooltip">
                             <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
                             <br />
                             {value !== null
