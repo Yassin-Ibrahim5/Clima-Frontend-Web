@@ -77,9 +77,13 @@ export function ComparisonOverviewCard({
                             <TableHead className={headClass}>{t("Resolution / Measure")}</TableHead>
                             <TableHead className={headClass}>{t("Data Details")}</TableHead>
                             <TableHead className={`${headClass} font-bold text-gray-900`}>
-                                {rows[0]?.aggregation === "Mean annual total" ? t("Mean annual total") : t("Average value")}
+                                {rows[0]?.aggregation === "Mean annual total"
+                                    ? t("Mean annual total")
+                                    : rows[0]?.aggregation === "Mean selected-month total"
+                                        ? t("Mean selected-month total")
+                                        : t("Average value")}
                             </TableHead>
-                            <TableHead className={headClass}>{t("Records")}</TableHead>
+                            <TableHead className={headClass}>{t("Records used / matched")}</TableHead>
                             <TableHead className={headClass}>{t("Min")}</TableHead>
                             <TableHead className={headClass}>{t("Max")}</TableHead>
                             <TableHead className={headClass}>{t("Trend / Dec")}</TableHead>
@@ -139,7 +143,9 @@ export function ComparisonOverviewCard({
                                     {r.averageFormatted}
                                 </TableCell>
                                 <TableCell className={`${cellClass} text-gray-600`}>
-                                    {r.count.toLocaleString()}
+                                    {r.excludedCount > 0
+                                        ? `${r.usedCount.toLocaleString()} / ${r.count.toLocaleString()}`
+                                        : r.usedCount.toLocaleString()}
                                 </TableCell>
                                 <TableCell className={cellClass}>{r.minFormatted}</TableCell>
                                 <TableCell className={cellClass}>{r.maxFormatted}</TableCell>

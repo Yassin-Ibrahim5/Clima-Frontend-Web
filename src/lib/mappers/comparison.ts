@@ -6,31 +6,30 @@ import type {
     CompareSide,
     CompareSource,
     CompareAggregation,
-    MonthParam,
     ProfileReference,
 } from "@/lib/api";
 import {SIDE_COLORS} from "@/lib/climate-comparison-data";
 import {toScenarioOptions} from "@/lib/mappers/profile";
 
 export type PresetType = "periods" | "hist-fut" | "scen" | "months";
-
+export const ALL_COMPARISON_FILTER_VALUE = "__all__";
 export interface ComparisonSideForm {
     id: string;
     label: string;
     source: CompareSource;
-    governorate: string; // empty means inherit global default
-    geographyType: string;
-    geographyCode: string; // empty means all locations, except governorates inherit the global default
+    geographyType: string; // selected automatically; the user chooses a location only
+    geographyCode: string; // empty means unselected; sentinel means all matching locations
     startYear: number;
     endYear: number;
-    month: string; // "" means inherit global month, "all", or "1".."12"
+    month: string; // empty until selected, "all", or "1".."12"
     scenarioFamily: string;
     scenario: string;
     modelName: string;
     ensembleMember: string;
-    temporalResolution: "monthly" | "daily" | "hourly";
+    temporalResolution: "" | "monthly" | "daily" | "hourly";
     day: string;
     hour: string;
+    dataSource: string;
     dataMode: string;
     futureSource: string;
     dataQuality: string;
@@ -39,8 +38,6 @@ export interface ComparisonSideForm {
 
 export interface ComparisonGlobalSettings {
     variable: string;
-    governorate: string;
-    month: string;
     aggregation: CompareAggregation;
 }
 
@@ -76,27 +73,28 @@ export function createDefaultSide(
     partial?: Partial<ComparisonSideForm>
 ): ComparisonSideForm {
     return {
-        id: createSideId(),
         label: "",
         source: "historical",
-        governorate: "",
         geographyType: "governorate",
-        geographyCode: "",
+        geographyCode: ALL_COMPARISON_FILTER_VALUE,
         startYear: 1991,
         endYear: 2020,
-        month: "",
+        month: "all",
         scenarioFamily: "",
         scenario: "SSP2-4.5",
         modelName: "",
         ensembleMember: "",
-        temporalResolution: "monthly",
+        temporalResolution: "",
         day: "",
         hour: "",
+        dataSource: "",
         dataMode: "",
         futureSource: "",
         dataQuality: "",
         method: "",
         ...partial,
+        // Every side needs its own identity, including duplicated sides.
+        id: createSideId(),
     };
 }
 
@@ -109,15 +107,8 @@ export function generatePresetSides(
     const availableCombinations = (options?.future_combinations ?? []).filter(
         (item) => !variableCode || item.variable === variableCode
     );
-    const historicalTypes = new Set(
-        (options?.historical_combinations ?? [])
-            .filter((item) => !variableCode || item.variable === variableCode)
-            .map((item) => item.dataset)
-    );
     const futureTypes = [...new Set(availableCombinations.map((item) => item.geography_type))];
     const futureGeographyType = futureTypes[0] ?? "governorate";
-    const sharedGeographyType = futureTypes.find((type) => historicalTypes.has(type as "governorate" | "protected_area"));
-    const historicalGeographyType = sharedGeographyType ?? "governorate";
     const availableScenarios = [...new Set(
         availableCombinations
             .filter((item) => item.geography_type === futureGeographyType)
@@ -170,14 +161,12 @@ export function generatePresetSides(
                 createDefaultSide({
                     label: "Historical 1991–2020",
                     source: "historical",
-                    geographyType: historicalGeographyType,
                     startYear: 1991,
                     endYear: 2020,
                 }),
                 createDefaultSide({
                     label: `Future 2041–2060 (${scen1})`,
                     source: "future",
-                    geographyType: futureGeographyType,
                     startYear: futMin,
                     endYear: futMax,
                     scenarioFamily: familyForScenario(scen1),
@@ -191,7 +180,6 @@ export function generatePresetSides(
                 createDefaultSide({
                     label: scen1,
                     source: "future",
-                    geographyType: futureGeographyType,
                     startYear: futMin,
                     endYear: futMax,
                     scenarioFamily: familyForScenario(scen1),
@@ -201,7 +189,6 @@ export function generatePresetSides(
                 createDefaultSide({
                     label: scen2,
                     source: "future",
-                    geographyType: futureGeographyType,
                     startYear: futMin,
                     endYear: futMax,
                     scenarioFamily: familyForScenario(scen2),
@@ -238,7 +225,23 @@ export function buildComparisonSideLabel(
     side: ComparisonSideForm
 ): string {
     const source = side.source === "future" ? "Future" : "Historical";
-    return `${source} · ${side.startYear}–${side.endYear}`;
+    const location = !side.geographyCode
+        ? "Select location"
+        : side.geographyCode === ALL_COMPARISON_FILTER_VALUE ? "All matching locations" : side.geographyCode;
+    const years = side.startYear || side.endYear
+        ? `${side.startYear || "Select start year"}–${side.endYear || "Select end year"}`
+        : "Select years";
+    const month = side.month === "all"
+        ? "All months"
+        : MONTH_LONG[Number(side.month) - 1] || side.month;
+    const details = [source, location, years, month || "Select month"];
+    if (side.source === "future") {
+        if (side.scenario) details.push(side.scenario);
+        if (side.temporalResolution) details.push(side.temporalResolution);
+        if (side.day) details.push(`Day ${side.day}`);
+        if (side.hour) details.push(`Hour ${side.hour}`);
+    }
+    return details.join(" · ");
 }
 
 export function buildDetailedComparisonSideLabel(
@@ -247,16 +250,19 @@ export function buildDetailedComparisonSideLabel(
     ref?: ProfileReference
 ): string {
     const variable = ref?.variables.find((item) => item.code === global.variable)?.name_en || global.variable || "Climate";
-    const geographyType = side.geographyType.replaceAll("_", " ");
-    const geography = geographyType === "governorate" ? "All governorates" : `All ${geographyType} locations`;
-    const monthValue = side.month || global.month;
-    const month = monthValue === "all" || monthValue === ""
+    const geography = !side.geographyCode
+        ? "Select location"
+        : side.geographyCode === ALL_COMPARISON_FILTER_VALUE ? "All matching locations" : side.geographyCode;
+    const years = side.startYear || side.endYear
+        ? `${side.startYear || "Select start year"}–${side.endYear || "Select end year"}`
+        : "Select years";
+    const month = side.month === "all"
         ? "All months"
-        : (MONTH_LONG[Number(monthValue) - 1] || String(monthValue));
-    const detailedParts = [variable, side.source === "future" ? "Future" : "Historical", `${geographyType}: ${geography}`, `${side.startYear}–${side.endYear}`, month];
+        : side.month ? (MONTH_LONG[Number(side.month) - 1] || String(side.month)) : "Select month";
+    const detailedParts = [variable, side.source === "future" ? "Future" : "Historical", geography, years, month];
     if (side.source === "future") {
         if (side.scenario) detailedParts.push(side.scenario);
-        detailedParts.push(side.temporalResolution);
+        if (side.temporalResolution) detailedParts.push(side.temporalResolution);
         if (side.day) detailedParts.push(`Day ${side.day}`);
         if (side.hour) detailedParts.push(`Hour ${side.hour}`);
     }
@@ -281,19 +287,25 @@ export function toCompareRequest(
     for (let i = 0; i < sides.length; i++) {
         const s = sides[i];
         const sideName = buildComparisonSideLabel(s) || `Side ${i + 1}`;
-        if (!Number.isFinite(s.startYear) || !Number.isFinite(s.endYear)) {
-            return {error: `${sideName}: Please provide valid start and end years.`};
+        if (!s.geographyCode) {
+            return {error: `${sideName}: Choose a location or all matching locations.`};
+        }
+        if (!Number.isFinite(s.startYear) || !Number.isFinite(s.endYear) || s.startYear <= 0 || s.endYear <= 0) {
+            return {error: `${sideName}: Please choose valid start and end years.`};
         }
         if (s.startYear > s.endYear) {
             return {error: `${sideName}: Start year (${s.startYear}) cannot be greater than end year (${s.endYear}).`};
         }
+        if (s.month !== "all" && (!Number.isInteger(Number(s.month)) || Number(s.month) < 1 || Number(s.month) > 12)) {
+            return {error: `${sideName}: Select all months or one valid month.`};
+        }
         if (s.source === "future" && !s.scenario) {
             return {error: `${sideName}: Scenario is required for future projections.`};
         }
+        if (s.source === "future" && !s.temporalResolution) {
+            return {error: `${sideName}: Select a resolution for future projections.`};
+        }
     }
-
-    const globalMonth: MonthParam =
-        global.month === "all" || global.month === "" ? "all" : Number(global.month);
 
     const payloadSides: CompareSide[] = sides.map((s, index) => {
         const sideObj: CompareSide = {
@@ -303,26 +315,14 @@ export function toCompareRequest(
 
         sideObj.label = buildComparisonSideLabel(s) || (index === 0 ? "Baseline" : `Side ${index + 1}`);
 
-        if (s.governorate) {
-            sideObj.governorate = s.governorate;
-        }
-
         sideObj.geography_type = s.geographyType || "governorate";
-        const geographyCode = s.geographyCode === "__all__"
-            ? ""
-            : s.geographyCode.trim() ||
-                (s.source === "historical" && sideObj.geography_type === "governorate"
-                    ? s.governorate || global.governorate
-                    : "");
-        sideObj.geography_code = geographyCode;
-
-        if (s.month !== "") {
-            sideObj.month = s.month === "all" ? "all" : Number(s.month);
-        }
+        sideObj.geography_code = s.geographyCode === ALL_COMPARISON_FILTER_VALUE ? "" : s.geographyCode.trim();
+        sideObj.month = s.month === "all" ? "all" : Number(s.month);
 
         if (s.source === "future") {
+            if (s.scenarioFamily) sideObj.scenario_family = s.scenarioFamily;
             sideObj.scenario = s.scenario;
-            sideObj.temporal_resolution = s.temporalResolution;
+            sideObj.temporal_resolution = s.temporalResolution as NonNullable<CompareSide["temporal_resolution"]>;
             if (s.day) sideObj.day = Number(s.day);
             if (s.hour) sideObj.hour = Number(s.hour);
         }
@@ -331,14 +331,9 @@ export function toCompareRequest(
 
     const req: CompareRequest = {
         variable: global.variable,
-        month: globalMonth,
         aggregation: global.aggregation,
         sides: payloadSides,
     };
-
-    if (global.governorate) {
-        req.governorate = global.governorate;
-    }
 
     return req;
 }
@@ -448,6 +443,8 @@ export interface EnhancedComparisonRow {
     average: number | null;
     averageFormatted: string;
     count: number;
+    usedCount: number;
+    excludedCount: number;
     minFormatted: string;
     maxFormatted: string;
     trendPerDecade: number | null;
@@ -498,13 +495,17 @@ export function toEnhancedComparisonRows(data: CompareResponse): EnhancedCompari
             model: side.source === "future" ? side.model_name || "All models" : "—",
             ensembleMember: side.source === "future" ? side.ensemble_member || "All members" : "—",
             temporalResolution: side.temporal_resolution || "monthly",
-            aggregation: side.aggregation === "annual_total" ? "Mean annual total" : "Average value",
+            aggregation: side.aggregation === "annual_total"
+                ? side.month === "all" ? "Mean annual total" : "Mean selected-month total"
+                : "Average value",
             dataDetails: [side.data_source, side.data_mode, side.data_quality, side.method]
                 .filter((value): value is string => Boolean(value))
                 .join(" · ") || "All matching sources",
             average: side.average,
             averageFormatted: withUnit(side.average, unit),
             count: side.count,
+            usedCount: side.used_count ?? side.count,
+            excludedCount: side.excluded_count ?? 0,
             minFormatted: withUnit(side.minimum, unit),
             maxFormatted: withUnit(side.maximum, unit),
             trendPerDecade: side.trend_per_decade,
@@ -531,9 +532,12 @@ export function buildComparisonSummary(data: CompareResponse): string {
     const parts: string[] = [];
     const metricName = data.variable.name_en || data.variable.code;
 
-    const measure = data.aggregation === "annual_total" ? "mean annual total" : "average";
+    const measureFor = (side: CompareResponse["sides"][number]) =>
+        data.aggregation === "annual_total"
+            ? side.month === "all" ? "mean annual total" : "mean selected-month total"
+            : "average";
     parts.push(
-        `Baseline (${base.label}): ${measure} ${metricName.toLowerCase()} is ${withUnit(base.average, unit)} (${base.start_year}–${base.end_year}).`
+        `Baseline (${base.label}): ${measureFor(base)} ${metricName.toLowerCase()} is ${withUnit(base.average, unit)} (${base.start_year}–${base.end_year}).`
     );
 
     otherSides.forEach((other) => {
@@ -545,7 +549,7 @@ export function buildComparisonSummary(data: CompareResponse): string {
 
         const dir = vb.difference >= 0 ? "higher" : "lower";
         const diffAbs = withUnit(Math.abs(vb.difference), unit);
-        let statement = `${other.label} has a ${measure} of ${withUnit(other.average, unit)}, which is ${diffAbs} ${dir} than baseline`;
+        let statement = `${other.label} has a ${measureFor(other)} of ${withUnit(other.average, unit)}, which is ${diffAbs} ${dir} than baseline`;
 
         if (data.percentage_change_available && vb.percentage_change != null) {
             const pctDir = vb.percentage_change >= 0 ? "increase" : "decrease";
@@ -574,7 +578,7 @@ export function downloadComparisonCsv(data: CompareResponse) {
         ["Variable Code", data.variable.code],
         ["Variable Name (EN)", data.variable.name_en],
         ["Unit", unit],
-        ["Global Month", String(data.month)],
+        ["Month scope", "Selected per side"],
         ["Aggregation", data.aggregation || "average"],
         [],
         [
@@ -600,7 +604,9 @@ export function downloadComparisonCsv(data: CompareResponse) {
             "Day",
             "Hour",
             `Average (${unit})`,
-            "Count",
+            "Matched Count",
+            "Used Count",
+            "Excluded Count",
             `Min (${unit})`,
             `Max (${unit})`,
             `Decadal Trend (${unit}/dec)`,
@@ -632,6 +638,8 @@ export function downloadComparisonCsv(data: CompareResponse) {
             side.hour != null ? String(side.hour) : "",
             side.average != null ? String(side.average) : "",
             String(side.count ?? ""),
+            String(side.used_count ?? side.count ?? ""),
+            String(side.excluded_count ?? 0),
             side.minimum != null ? String(side.minimum) : "",
             side.maximum != null ? String(side.maximum) : "",
             side.trend_per_decade != null ? String(side.trend_per_decade) : "",

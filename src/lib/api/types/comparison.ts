@@ -176,7 +176,12 @@ export interface CompareSideResult {
     start_year: number;
     end_year: number;
     month: string | number;
+    /** Raw records matched before completeness filtering. */
     count: number;
+    /** Records included in the calculations after completeness filtering. */
+    used_count?: number;
+    /** Raw matched records excluded by completeness filtering. */
+    excluded_count?: number;
     average: number | null;
     /** Not present on every side in the docs' example. */
     minimum?: number | null;
@@ -247,4 +252,42 @@ export interface CompareOptions {
     future_governorate_codes: string[];
     unmatched_future_codes: string[];
     governorates_without_future_data: string[];
+}
+
+export interface CompareGeographyOption {
+    geography_type: string;
+    geography_code: string;
+    name_ar: string;
+    name_en: string;
+    record_count: number;
+}
+
+export interface CompareGeographiesParams {
+    source: CompareSource;
+    variable: string;
+    geography_type: string;
+    start_year?: number;
+    end_year?: number;
+    month?: MonthParam;
+    geography_code?: string;
+    scenario_family?: string;
+    scenario?: string;
+    model_name?: string;
+    ensemble_member?: string;
+    temporal_resolution?: "monthly" | "daily" | "hourly";
+    day?: number;
+    hour?: number;
+    data_source?: string;
+    data_mode?: string;
+    future_source?: string;
+    data_quality?: string;
+    method?: string;
+}
+
+export interface CompareGeographiesResponse {
+    geographies: CompareGeographyOption[];
+    available_years: number[];
+    available_months: number[];
+    available_days: number[];
+    available_hours: number[];
 }

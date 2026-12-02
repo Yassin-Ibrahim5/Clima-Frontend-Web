@@ -1,6 +1,8 @@
 import {get, post} from "./client";
 import type {
     CompareOptions,
+    CompareGeographiesParams,
+    CompareGeographiesResponse,
     CompareRequest,
     CompareResponse,
     GovernoratesComparison,
@@ -39,3 +41,8 @@ export const compareClimate = (body: CompareRequest, signal?: AbortSignal) =>
 
 export const getCompareOptions = (signal?: AbortSignal) =>
     get<CompareOptions>("/climate-compare/options/", undefined, signal);
+
+export const getCompareGeographies = (
+    params: CompareGeographiesParams,
+    signal?: AbortSignal
+) => get<CompareGeographiesResponse>("/climate-compare/geographies/", params, signal);

@@ -103,6 +103,9 @@ export interface ClimateMapCascadeParams extends Partial<ClimateMapCascadeSelect
     data_type?: "historical" | "future" | "heat";
     /** Optional dataset scope for comparison controls; map callers may omit it. */
     geography_type?: string;
+    /** Optional historical provenance filters for comparison controls. */
+    data_source?: string;
+    data_mode?: string;
     /** Let comparison controls list scenarios across all scenario families. */
     include_all_families?: boolean;
 }

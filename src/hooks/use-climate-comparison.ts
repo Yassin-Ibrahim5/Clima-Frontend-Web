@@ -1,8 +1,15 @@
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
-import {compareClimate, getCompareOptions, type CompareRequest} from "@/lib/api";
+import {
+    compareClimate,
+    getCompareGeographies,
+    getCompareOptions,
+    type CompareGeographiesParams,
+    type CompareRequest,
+} from "@/lib/api";
 
 export const comparisonKeys = {
     options: ["comparison", "options"] as const,
+    geographies: (params: CompareGeographiesParams | null) => ["comparison", "geographies", params] as const,
     compare: (body: CompareRequest | null) => ["comparison", "compare", body] as const,
 };
 
@@ -11,6 +18,15 @@ export function useCompareOptions() {
         queryKey: comparisonKeys.options,
         queryFn: ({signal}) => getCompareOptions(signal),
         staleTime: Infinity,
+    });
+}
+
+export function useCompareGeographies(params: CompareGeographiesParams | null) {
+    return useQuery({
+        queryKey: comparisonKeys.geographies(params),
+        queryFn: ({signal}) => getCompareGeographies(params as CompareGeographiesParams, signal),
+        enabled: params !== null,
+        staleTime: 5 * 60 * 1000,
     });
 }
 

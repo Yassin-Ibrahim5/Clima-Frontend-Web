@@ -5,16 +5,11 @@ import {Copy, Trash2} from "lucide-react";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {FilterOption, FilterSelect} from "@/components/shared-components/FilterSelect";
-import type {ClimateMapCascadeParams, CompareOptions} from "@/lib/api";
-import {useClimateMapFilters} from "@/hooks/use-climate-map";
-import type {ComparisonSideForm} from "@/lib/mappers/comparison";
+import type {CompareOptions, CompareGeographiesParams} from "@/lib/api";
+import {useCompareGeographies} from "@/hooks/use-climate-comparison";
+import {ALL_COMPARISON_FILTER_VALUE, type ComparisonSideForm} from "@/lib/mappers/comparison";
 import {cn} from "@/lib/utils";
 import {useLocale} from "@/components/shared-components/locale-provider";
-
-const SOURCE_OPTIONS: FilterOption[] = [
-    {value: "historical", label: "Historical"},
-    {value: "future", label: "Future Projection"},
-];
 
 interface ComparisonSideCardProps {
     side: ComparisonSideForm;
@@ -24,16 +19,15 @@ interface ComparisonSideCardProps {
     canDuplicate: boolean;
     variableCode: string;
     options?: CompareOptions;
-    globalMonthLabel: string;
-    globalMonth: string;
     dynamicLabel: string;
     dynamicLabelDetails: string;
     onChange: (id: string, updates: Partial<ComparisonSideForm>) => void;
+    onMonthChange: (id: string, month: string) => void;
     onDuplicate: (index: number) => void;
     onDelete: (index: number) => void;
 }
 
-function distinctOptions(values: Array<string | null | undefined>, emptyLabel: string): FilterOption[] {
+function uniqueOptions(values: Array<string | null | undefined>, emptyLabel: string): FilterOption[] {
     return [
         {value: "", label: emptyLabel},
         ...Array.from(new Set(values.filter((value): value is string => Boolean(value))))
@@ -44,8 +38,11 @@ function distinctOptions(values: Array<string | null | undefined>, emptyLabel: s
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function nearestValue(values: number[], target: number): number | undefined {
-    return [...values].sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
+function clampYear(value: number, years: number[]): number {
+    return years.reduce(
+        (closest, year) => Math.abs(year - value) < Math.abs(closest - value) ? year : closest,
+        years[0]
+    );
 }
 
 export function ComparisonSideCard({
@@ -56,106 +53,248 @@ export function ComparisonSideCard({
     canDuplicate,
     variableCode,
     options,
-    globalMonthLabel,
-    globalMonth,
     dynamicLabel,
     dynamicLabelDetails,
     onChange,
+    onMonthChange,
     onDuplicate,
     onDelete,
 }: ComparisonSideCardProps) {
-    const {t} = useLocale();
+    const {t, locale} = useLocale();
     const isBaseline = index === 0;
-    const variableFutureCombos = (options?.future_combinations ?? []).filter(
+    const sourceOptions: FilterOption[] = [
+        {value: "historical", label: t("Historical")},
+        {value: "future", label: t("Future Projection")},
+    ];
+
+    const historicalCombinations = (options?.historical_combinations ?? []).filter(
         (item) => item.variable === variableCode
     );
-    const futureCombos = variableFutureCombos.filter((item) => item.geography_type === side.geographyType);
-    const knownScenarios = [...new Set(futureCombos.map((item) => item.scenario))];
-    const selectedScenario = side.scenario && knownScenarios.includes(side.scenario)
+    const variableFutureCombinations = (options?.future_combinations ?? []).filter(
+        (item) => item.variable === variableCode
+    );
+    const geographyTypes = side.source === "historical"
+        ? Array.from(new Set(historicalCombinations.map((item) => item.dataset)))
+        : Array.from(new Set(variableFutureCombinations.map((item) => item.geography_type)));
+    const defaultGeographyType = geographyTypes.includes("governorate")
+        ? "governorate"
+        : geographyTypes[0] ?? "governorate";
+    const selectedGeographyType = geographyTypes.includes(side.geographyType)
+        ? side.geographyType
+        : defaultGeographyType;
+
+    const futureCombinations = variableFutureCombinations.filter(
+        (item) => item.geography_type === selectedGeographyType
+    );
+    const scenarioOptions = uniqueOptions(futureCombinations.map((item) => item.scenario), t("Select scenario"));
+    const scenarios = scenarioOptions.map((item) => item.value).filter(Boolean);
+    const selectedScenario = scenarios.includes(side.scenario)
         ? side.scenario
-        : knownScenarios.length === 1 ? knownScenarios[0] : "";
-    const scenarioScoped = futureCombos.filter((item) => !selectedScenario || item.scenario === selectedScenario);
-    const knownResolutions = [...new Set(scenarioScoped.map((item) => item.temporal_resolution))];
-    const selectedResolution = knownResolutions.includes(side.temporalResolution) ? side.temporalResolution
-        : knownResolutions.length === 1 ? knownResolutions[0] : "";
+        : scenarios.length === 1 ? scenarios[0] : "";
+    const scenarioCandidates = futureCombinations.filter(
+        (item) => !selectedScenario || item.scenario === selectedScenario
+    );
+    const scenarioFamilies = Array.from(new Set(scenarioCandidates.map((item) => item.scenario_family)));
+    const selectedScenarioFamily = selectedScenario
+        ? scenarioFamilies.includes(side.scenarioFamily)
+            ? side.scenarioFamily
+            : scenarioFamilies[0] ?? ""
+        : "";
+    const scenarioCombinations = scenarioCandidates.filter(
+        (item) => !selectedScenarioFamily || item.scenario_family === selectedScenarioFamily
+    );
 
-    const cascadeParams: ClimateMapCascadeParams = {
-        data_type: side.source,
-        variable: variableCode || undefined,
-        geography_type: side.geographyType,
-    };
-    if (side.source === "future") {
-        cascadeParams.include_all_families = true;
-        if (selectedScenario) cascadeParams.scenario = selectedScenario;
-        if (selectedResolution) cascadeParams.temporal_resolution = selectedResolution;
-    }
-    const cascade = useClimateMapFilters(cascadeParams, Boolean(variableCode));
-    const cascadeOptions = cascade.data?.options;
-
-    const selectedYear = cascadeOptions?.years.includes(side.startYear) ? side.startYear : undefined;
-    const yearParams: ClimateMapCascadeParams = selectedYear === undefined ? cascadeParams : {...cascadeParams, year: selectedYear};
-    const yearCascade = useClimateMapFilters(yearParams, Boolean(variableCode && selectedYear !== undefined));
-    const monthValue = side.month || globalMonth;
-    const selectedMonth = monthValue !== "" && monthValue !== "all" && yearCascade.data?.options.months.includes(Number(monthValue))
-        ? Number(monthValue) : undefined;
-    const monthParams: ClimateMapCascadeParams = selectedMonth === undefined ? yearParams : {...yearParams, month: selectedMonth};
-    const monthCascade = useClimateMapFilters(monthParams, Boolean(variableCode && selectedYear !== undefined));
-    const selectedDay = side.day && monthCascade.data?.options.days.includes(Number(side.day)) ? Number(side.day) : undefined;
-    const dayParams: ClimateMapCascadeParams = selectedDay === undefined ? monthParams : {...monthParams, day: selectedDay};
-    const dayCascade = useClimateMapFilters(dayParams, Boolean(variableCode && selectedYear !== undefined && selectedMonth !== undefined));
-
-    const scenarioValues = knownScenarios.length
-        ? (cascadeOptions?.scenarios ?? knownScenarios).filter((value) => knownScenarios.includes(value))
-        : cascadeOptions?.scenarios ?? [];
-    const scenarioOptions = distinctOptions(scenarioValues, "Select scenario");
-    const resolutionValues = knownResolutions.length
-        ? (cascadeOptions?.temporal_resolutions ?? knownResolutions).filter((value) => knownResolutions.includes(value))
-        : cascadeOptions?.temporal_resolutions ?? [];
-    const resolutionOptions = distinctOptions(resolutionValues, "Select resolution");
+    const resolutionOptions = uniqueOptions(
+        scenarioCombinations.map((item) => item.temporal_resolution),
+        t("Select resolution")
+    );
+    const resolutions = resolutionOptions.map((item) => item.value).filter(Boolean);
+    const selectedResolution = resolutions.includes(side.temporalResolution)
+        ? side.temporalResolution
+        : resolutions.length === 1 ? resolutions[0] as ComparisonSideForm["temporalResolution"] : "";
+    const hasLocationSelection = Boolean(side.geographyCode);
+    const baseGeographyParams: CompareGeographiesParams | null = variableCode && selectedGeographyType
+        ? {source: side.source, variable: variableCode, geography_type: selectedGeographyType, month: "all"}
+        : null;
+    const geographyOptionsQuery = useCompareGeographies(baseGeographyParams);
+    const availableGeographies = geographyOptionsQuery.data?.geographies ?? [];
+    const geographyOptions: FilterOption[] = [
+        {
+            value: ALL_COMPARISON_FILTER_VALUE,
+            label: t("All matching locations ({count} records)", {
+                count: availableGeographies.reduce((total, item) => total + item.record_count, 0).toLocaleString(),
+            }),
+        },
+        ...availableGeographies.map((item) => ({
+            value: item.geography_code,
+            label: `${locale === "ar" ? item.name_ar : item.name_en} (${item.record_count.toLocaleString()})`,
+        })),
+    ];
+    const selectedLocationParams = side.geographyCode && side.geographyCode !== ALL_COMPARISON_FILTER_VALUE
+        ? {geography_code: side.geographyCode}
+        : {};
+    const selectedFutureParams = side.source === "future" && hasLocationSelection
+        ? {
+              ...(selectedScenarioFamily ? {scenario_family: selectedScenarioFamily} : {}),
+              ...(selectedScenario ? {scenario: selectedScenario} : {}),
+              ...(selectedResolution ? {temporal_resolution: selectedResolution as CompareGeographiesParams["temporal_resolution"]} : {}),
+          }
+        : {};
+    const hasFuturePrerequisites = side.source !== "future" || Boolean(selectedScenario && selectedResolution);
+    const yearOptionsParams: CompareGeographiesParams | null = baseGeographyParams && hasLocationSelection && hasFuturePrerequisites
+        ? {...baseGeographyParams, ...selectedLocationParams, ...selectedFutureParams}
+        : null;
+    const yearOptionsQuery = useCompareGeographies(yearOptionsParams);
+    const yearValues = yearOptionsQuery.data?.available_years ?? [];
+    const hasStartYearSelection = hasLocationSelection && hasFuturePrerequisites &&
+        side.startYear > 0 && yearValues.includes(side.startYear);
+    const hasEndYearSelection = hasStartYearSelection && side.endYear > 0 &&
+        yearValues.includes(side.endYear) && side.endYear >= side.startYear;
+    const monthOptionsParams: CompareGeographiesParams | null = yearOptionsParams && hasEndYearSelection
+        ? {
+              ...yearOptionsParams,
+              start_year: side.startYear,
+              end_year: side.endYear,
+          }
+        : null;
+    const monthOptionsQuery = useCompareGeographies(monthOptionsParams);
+    const availableMonths = monthOptionsQuery.data?.available_months ?? [];
+    const hasMonthSelection = hasEndYearSelection && availableMonths.length > 0 && (
+        side.month === "all" || availableMonths.includes(Number(side.month))
+    );
+    const needsDayOrHourOptions = side.temporalResolution === "daily" || side.temporalResolution === "hourly";
+    const detailParams: CompareGeographiesParams | null = monthOptionsParams && hasMonthSelection &&
+        side.source === "future" && needsDayOrHourOptions
+        ? {
+              ...monthOptionsParams,
+              month: !side.month || side.month === "all" ? "all" : Number(side.month),
+              ...(side.day ? {day: Number(side.day)} : {}),
+              ...(side.hour ? {hour: Number(side.hour)} : {}),
+              ...(side.futureSource ? {future_source: side.futureSource} : {}),
+              ...(side.dataQuality ? {data_quality: side.dataQuality} : {}),
+              ...(side.method ? {method: side.method} : {}),
+          }
+        : null;
+    const detailQuery = useCompareGeographies(detailParams);
+    const availableDays = detailQuery.data?.available_days ?? [];
+    const availableHours = detailQuery.data?.available_hours ?? [];
+    const hasDaySelectionForHour = Boolean(side.day) || availableDays.length <= 1;
 
     useEffect(() => {
         const updates: Partial<ComparisonSideForm> = {};
-        if (side.source === "future" && variableFutureCombos.length && !futureCombos.length) {
-            updates.geographyType = variableFutureCombos[0].geography_type;
-            updates.geographyCode = "";
+        if (selectedGeographyType && selectedGeographyType !== side.geographyType) {
+            updates.geographyType = selectedGeographyType;
+            if (side.geographyCode !== ALL_COMPARISON_FILTER_VALUE) updates.geographyCode = "";
         }
-        if (cascadeOptions && side.source === "future") {
-            if (!side.scenario && cascadeOptions.scenarios.length === 1) updates.scenario = cascadeOptions.scenarios[0];
-            if (!cascadeOptions.temporal_resolutions.includes(side.temporalResolution) && cascadeOptions.temporal_resolutions.length === 1) {
-                updates.temporalResolution = cascadeOptions.temporal_resolutions[0];
+
+        if (side.source === "future" && selectedGeographyType && hasLocationSelection) {
+            if (selectedScenario !== side.scenario) updates.scenario = selectedScenario;
+            if (selectedScenario && selectedScenarioFamily !== side.scenarioFamily) {
+                updates.scenarioFamily = selectedScenarioFamily;
+            }
+            if (selectedResolution && selectedResolution !== side.temporalResolution) {
+                updates.temporalResolution = selectedResolution as ComparisonSideForm["temporalResolution"];
             }
         }
-        if (cascadeOptions?.years.length) {
-            if (!cascadeOptions.years.includes(side.startYear)) updates.startYear = nearestValue(cascadeOptions.years, side.startYear) ?? side.startYear;
-            if (!cascadeOptions.years.includes(side.endYear)) updates.endYear = nearestValue(cascadeOptions.years, side.endYear) ?? side.endYear;
+
+        if (!yearOptionsQuery.isFetching && yearOptionsQuery.data?.available_years.length) {
+            const years = yearOptionsQuery.data.available_years;
+            const minYear = years[0];
+            const maxYear = years[years.length - 1];
+            if (side.startYear > 0 && side.endYear > 0 &&
+                (!years.includes(side.startYear) || !years.includes(side.endYear))) {
+                if (side.endYear < minYear || side.startYear > maxYear) {
+                    updates.startYear = minYear;
+                    updates.endYear = maxYear;
+                } else {
+                    updates.startYear = clampYear(side.startYear, years);
+                    updates.endYear = clampYear(side.endYear, years);
+                }
+            } else {
+                if (side.startYear > 0 && !years.includes(side.startYear)) updates.startYear = clampYear(side.startYear, years);
+                if (side.endYear > 0 && !years.includes(side.endYear)) updates.endYear = clampYear(side.endYear, years);
+            }
         }
-        if (yearCascade.data && side.month && side.month !== "all" && !yearCascade.data.options.months.includes(Number(side.month))) updates.month = "";
-        if (monthCascade.data && side.day && !monthCascade.data.options.days.includes(Number(side.day))) updates.day = "";
-        if (dayCascade.data && side.hour && !dayCascade.data.options.hours.includes(Number(side.hour))) updates.hour = "";
-        if (Object.keys(updates).length) onChange(side.id, updates);
-    }, [cascadeOptions, yearCascade.data, monthCascade.data, dayCascade.data, side, onChange, variableFutureCombos, futureCombos]);
+
+        if (!monthOptionsQuery.isFetching && monthOptionsQuery.data) {
+            if (side.month && side.month !== "all" && !monthOptionsQuery.data.available_months.includes(Number(side.month))) {
+                updates.month = "all";
+            }
+        }
+        if (!detailQuery.isFetching && detailQuery.data) {
+            if (side.day && !detailQuery.data.available_days.includes(Number(side.day))) updates.day = "";
+            if (side.hour && !detailQuery.data.available_hours.includes(Number(side.hour))) updates.hour = "";
+        }
+        if (
+            !geographyOptionsQuery.isFetching && geographyOptionsQuery.data && side.geographyCode &&
+            side.geographyCode !== ALL_COMPARISON_FILTER_VALUE &&
+            !availableGeographies.some((item) => item.geography_code === side.geographyCode)
+        ) {
+            updates.geographyCode = "";
+        }
+
+        const hasChanges = Object.entries(updates).some(([key, value]) =>
+            !Object.is(side[key as keyof ComparisonSideForm], value)
+        );
+        if (hasChanges) onChange(side.id, updates);
+    }, [
+        side,
+        onChange,
+        selectedGeographyType,
+        selectedScenario,
+        selectedScenarioFamily,
+        selectedResolution,
+        hasLocationSelection,
+        yearOptionsQuery.isFetching,
+        yearOptionsQuery.data,
+        monthOptionsQuery.isFetching,
+        monthOptionsQuery.data,
+        detailQuery.isFetching,
+        detailQuery.data,
+        geographyOptionsQuery.isFetching,
+        geographyOptionsQuery.data,
+        availableGeographies,
+    ]);
+
     const sideMonthOptions: FilterOption[] = [
-        {value: "", label: `${t("Default")} (${globalMonthLabel || t("All months")})`},
         {value: "all", label: t("All months")},
-        ...(yearCascade.data?.options.months ?? []).map((month) => ({value: String(month), label: t(MONTH_NAMES[month - 1] ?? String(month))})),
+        ...(monthOptionsQuery.data?.available_months ?? []).map((month) => ({
+            value: String(month),
+            label: t(MONTH_NAMES[month - 1] ?? String(month)),
+        })),
     ];
-    const yearOptions = (cascadeOptions?.years ?? []).map((year) => ({value: String(year), label: String(year)}));
-    const dayOptions = [{value: "", label: t("All days")}, ...(monthCascade.data?.options.days ?? []).map((day) => ({value: String(day), label: String(day)}))];
-    const hourOptions = [{value: "", label: t("All hours")}, ...(dayCascade.data?.options.hours ?? []).map((hour) => ({value: String(hour), label: `${hour}:00`}))];
+    const yearOptions = yearValues.map((year) => ({value: String(year), label: String(year)}));
+    const startYearOptions = [{value: "", label: t("Select start year")}, ...yearOptions];
+    const endYearOptions = [
+        {value: "", label: t("Select end year")},
+        ...yearOptions.filter((option) => !side.startYear || Number(option.value) >= side.startYear),
+    ];
+    const dayOptions = [
+        {value: "", label: t("All days")},
+        ...availableDays.map((day) => ({value: String(day), label: String(day)})),
+    ];
+    const hourOptions = [
+        {value: "", label: t("All hours")},
+        ...availableHours.map((hour) => ({value: String(hour), label: `${hour}:00`})),
+    ];
 
     const changeSource = (value: string) => {
         if (value !== "historical" && value !== "future") return;
         onChange(side.id, {
             source: value,
-        geographyType: value === "historical" ? "governorate" : (variableFutureCombos[0]?.geography_type ?? "governorate"),
+            geographyType: "",
             geographyCode: "",
+            startYear: 0,
+            endYear: 0,
+            month: "",
             scenarioFamily: "",
             scenario: "",
             modelName: "",
             ensembleMember: "",
-            temporalResolution: "monthly",
+            temporalResolution: "",
             day: "",
             hour: "",
+            dataSource: "",
             dataMode: "",
             futureSource: "",
             dataQuality: "",
@@ -197,50 +336,75 @@ export function ComparisonSideCard({
                 </div>
                 <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-medium text-gray-700">{t("Source")}</label>
-                    <FilterSelect id={`source_${side.id}`} label="Data Source" options={SOURCE_OPTIONS} value={side.source} onValueChange={(_, value) => changeSource(value)} />
+                    <FilterSelect id={`source_${side.id}`} label="Data Source" options={sourceOptions} value={side.source} onValueChange={(_, value) => changeSource(value)} />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-medium text-gray-700">{t("Start Year")}</label>
-                    <FilterSelect id={`start_year_${side.id}`} label="Start Year" options={yearOptions} value={String(side.startYear)} disabled={!yearOptions.length || cascade.isFetching} onValueChange={(_, value) => onChange(side.id, {startYear: Number(value)})} />
+                    <label className="text-xs font-medium text-gray-700">{t("Location")}</label>
+                    <FilterSelect
+                        id={`geography_${side.id}`}
+                        label="Location"
+                        options={geographyOptions}
+                        value={side.geographyCode}
+                        disabled={geographyOptionsQuery.isFetching || !availableGeographies.length}
+                        onValueChange={(_, value) => onChange(side.id, {geographyCode: value})}
+                    />
+                    {geographyOptionsQuery.isError && <span className="text-[10px] text-red-700">{t("Could not load locations for these filters.")}</span>}
                 </div>
-                <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-medium text-gray-700">{t("End Year")}</label>
-                    <FilterSelect id={`end_year_${side.id}`} label="End Year" options={yearOptions} value={String(side.endYear)} disabled={!yearOptions.length || cascade.isFetching} onValueChange={(_, value) => onChange(side.id, {endYear: Number(value)})} />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-medium text-gray-700">{t("Month")}</label>
-                    <FilterSelect id={`month_${side.id}`} label="Month" options={sideMonthOptions} value={side.month} disabled={yearCascade.isFetching || !yearCascade.data?.options.months.length} onValueChange={(_, value) => onChange(side.id, {month: value})} />
-                </div>
-
                 {side.source === "future" && (
                     <>
                         <div className="flex flex-col gap-1.5">
                             <label className="text-xs font-medium text-gray-700">{t("Scenario")}</label>
-                            <FilterSelect
-                                id={`scenario_${side.id}`}
-                                label="Scenario"
-                                options={scenarioOptions}
-                                value={side.scenario}
-                                disabled={!scenarioValues.length || cascade.isFetching}
-                                onValueChange={(_, value) => {
-                                    onChange(side.id, {scenario: value, modelName: "", ensembleMember: "", temporalResolution: "monthly", day: "", hour: ""});
-                                }}
-                            />
+                            <FilterSelect id={`scenario_${side.id}`} label="Scenario" options={scenarioOptions} value={hasLocationSelection ? selectedScenario : ""} disabled={!hasLocationSelection || !scenarios.length} onValueChange={(_, value) => onChange(side.id, {scenario: value})} />
                         </div>
                         <div className="flex flex-col gap-1.5">
                             <label className="text-xs font-medium text-gray-700">{t("Resolution")}</label>
-                            <FilterSelect id={`resolution_${side.id}`} label="Resolution" options={resolutionOptions} value={side.temporalResolution} disabled={!resolutionOptions.length || cascade.isFetching} onValueChange={(_, value) => onChange(side.id, {temporalResolution: value as ComparisonSideForm["temporalResolution"], day: "", hour: ""})} />
+                            <FilterSelect id={`resolution_${side.id}`} label="Resolution" options={resolutionOptions} value={hasLocationSelection && selectedScenario ? selectedResolution : ""} disabled={!hasLocationSelection || !selectedScenario || !resolutions.length || detailQuery.isFetching} onValueChange={(_, value) => onChange(side.id, {temporalResolution: value as ComparisonSideForm["temporalResolution"], day: "", hour: "", modelName: "", ensembleMember: ""})} />
                         </div>
+                    </>
+                )}
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-gray-700">{t("Start Year")}</label>
+                    <select
+                        id={`start_year_${side.id}`}
+                        aria-label={t("Start Year")}
+                        className="h-10 w-full rounded-2xl border border-gray-500 bg-gray-50 px-3 py-2 text-xs text-gray-950 shadow-none outline-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background dark:text-foreground"
+                        value={side.startYear ? String(side.startYear) : ""}
+                        disabled={!hasLocationSelection || !hasFuturePrerequisites || !yearOptions.length || yearOptionsQuery.isFetching}
+                        onChange={(event) => onChange(side.id, {startYear: Number(event.currentTarget.value)})}
+                    >
+                        {startYearOptions.map((option) => <option key={option.value || "placeholder"} value={option.value}>{option.label}</option>)}
+                    </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-gray-700">{t("End Year")}</label>
+                    <select
+                        id={`end_year_${side.id}`}
+                        aria-label={t("End Year")}
+                        className="h-10 w-full rounded-2xl border border-gray-500 bg-gray-50 px-3 py-2 text-xs text-gray-950 shadow-none outline-none focus-visible:border-gray-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background dark:text-foreground"
+                        value={side.endYear ? String(side.endYear) : ""}
+                        disabled={!hasStartYearSelection || !yearOptions.length || yearOptionsQuery.isFetching}
+                        onChange={(event) => onChange(side.id, {endYear: Number(event.currentTarget.value)})}
+                    >
+                        {endYearOptions.map((option) => <option key={option.value || "placeholder"} value={option.value}>{option.label}</option>)}
+                    </select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-medium text-gray-700">{t("Month")}</label>
+                    <FilterSelect id={`month_${side.id}`} label="Month" options={sideMonthOptions} value={side.month} disabled={!hasEndYearSelection || monthOptionsQuery.isFetching || !availableMonths.length || !variableCode || !selectedGeographyType} onValueChange={(_, value) => onMonthChange(side.id, value)} />
+                </div>
+
+                {side.source === "future" && (
+                    <>
                         {(side.temporalResolution === "daily" || side.temporalResolution === "hourly") && (
                             <div className="flex flex-col gap-1.5">
                                 <label className="text-xs font-medium text-gray-700">{t("Day (optional)")}</label>
-                                <FilterSelect id={`day_${side.id}`} label="Day (optional)" options={dayOptions} value={side.day} disabled={!monthCascade.data?.options.days.length || monthCascade.isFetching} onValueChange={(_, value) => onChange(side.id, {day: value, hour: ""})} />
+                                <FilterSelect id={`day_${side.id}`} label="Day (optional)" options={dayOptions} value={side.day} disabled={!hasMonthSelection || !detailQuery.data?.available_days.length || detailQuery.isFetching} onValueChange={(_, value) => onChange(side.id, {day: value, hour: ""})} />
                             </div>
                         )}
                         {side.temporalResolution === "hourly" && (
                             <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-medium text-gray-700">{t("Hour (0–23, optional)")}</label>
-                                <FilterSelect id={`hour_${side.id}`} label="Hour (optional)" options={hourOptions} value={side.hour} disabled={!dayCascade.data?.options.hours.length || dayCascade.isFetching} onValueChange={(_, value) => onChange(side.id, {hour: value})} />
+                                <label className="text-xs font-medium text-gray-700">{t("Hour (0–23, optional)")}</label>
+                                <FilterSelect id={`hour_${side.id}`} label="Hour (optional)" options={hourOptions} value={side.hour} disabled={!hasMonthSelection || !hasDaySelectionForHour || !availableHours.length || detailQuery.isFetching} onValueChange={(_, value) => onChange(side.id, {hour: value})} />
                             </div>
                         )}
                     </>

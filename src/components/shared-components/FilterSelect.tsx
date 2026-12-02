@@ -1,4 +1,5 @@
 "use client";
+import {useMemo} from "react";
 import {
   Select,
   SelectContent,
@@ -41,10 +42,15 @@ export function FilterSelect({
   contentClassName,
 }: FilterSelectProps) {
   const {t} = useLocale();
+  const optionsSignature = JSON.stringify(options.map(({value, label}) => [value, label]));
+  const selectItems = useMemo(
+    () => (JSON.parse(optionsSignature) as Array<[string, string]>).map(([value, label]) => ({value, label: t(label)})),
+    [optionsSignature, t],
+  );
   return (
     <Select
       name={id}
-      items={options}
+      items={selectItems}
       disabled={disabled}
       // Base UI uses `null` for "nothing selected" and may emit `null` on change.
       value={value || null}
