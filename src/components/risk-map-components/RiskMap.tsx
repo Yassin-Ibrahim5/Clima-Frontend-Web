@@ -37,6 +37,7 @@ import {
     getRootSectors,
     ROOT_SECTORS_QUERY_KEY,
     getRiskGovernorateSummaries,
+    getRiskMarkazSummaries,
 } from "@/lib/api/risk-rasters";
 
 const ALL_EGYPT = "__all_egypt__";
@@ -361,6 +362,26 @@ export default function RiskMap() {
   staleTime: 5 * 60 * 1000,
   
 });
+    const markazSummariesQuery = useQuery({
+        queryKey: [
+            "risk-map",
+            "markaz-summaries",
+            displayedLayer?.id,
+            selectedGovernorateCode,
+        ],
+        queryFn: ({signal}) => {
+            if (!displayedLayer || !selectedGovernorateCode) {
+                throw new Error("Select a risk layer and governorate before loading Markaz values.");
+            }
+            return getRiskMarkazSummaries(
+                displayedLayer.id,
+                selectedGovernorateCode,
+                signal,
+            );
+        },
+        enabled: displayedLayer !== undefined && selectedGovernorateCode.length > 0,
+        staleTime: 5 * 60 * 1000,
+    });
     const governorateOptions = [
         {value: ALL_EGYPT, label: "Whole Country (Egypt)"},
         ...(governoratesQuery.data ?? []).filter((governorate) => !ALL_EGYPT_CODES.has(governorate.code.toLowerCase())).map((governorate) => ({
@@ -542,6 +563,9 @@ export default function RiskMap() {
                         <RiskLeafletMap
                             layers={displayedLayers}
                             markazShapes={displayedGeographyShapes}
+                            markazRiskSummaries={markazSummariesQuery.data?.results}
+                            highlightedMarkazCode={selectedMarkaz === NO_MARKAZ ? undefined : selectedMarkaz}
+                            arabicLabels={locale === "ar"}
                             basemaps={mapLayers.filter(
                                 (layer): layer is Basemap => layer === "osm" || layer === "satellite",
                             )}
@@ -600,6 +624,18 @@ export default function RiskMap() {
                             Some risk layers could not be positioned because their map bounds
                             are missing.
                         </p>
+                    )}
+
+                    {displayedLayer && selectedGovernorateCode && markazSummariesQuery.isFetching && (
+                        <p className="mt-2 text-sm text-gray-600" role="status">
+                            {t("Calculating Markaz risk averages…")}
+                        </p>
+                    )}
+                    {displayedLayer && selectedGovernorateCode && markazSummariesQuery.isError && (
+                        <ErrorNotice
+                            error={markazSummariesQuery.error}
+                            onRetry={() => void markazSummariesQuery.refetch()}
+                        />
                     )}
 
                     {displayedLayer && (

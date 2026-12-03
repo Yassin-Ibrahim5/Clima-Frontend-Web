@@ -111,6 +111,8 @@ export function RiskLeafletMap({
     showPng,
     markazShapes,
     markazRiskSummaries,
+    highlightedMarkazCode,
+    arabicLabels = false,
     showWaveStructures = false,
     showFloodStructures = false,
     coastalSea = null,
@@ -125,6 +127,8 @@ export function RiskLeafletMap({
     showPng: boolean;
     markazShapes?: MarkazFeatureCollection;
     markazRiskSummaries?: RiskMarkazSummary[];
+    highlightedMarkazCode?: string;
+    arabicLabels?: boolean;
     showWaveStructures?: boolean;
     showFloodStructures?: boolean;
     coastalSea?: CoastalSea | null;
@@ -146,7 +150,7 @@ export function RiskLeafletMap({
         () =>
             new Map(
                 (markazRiskSummaries ?? []).map((summary) => [
-                    summary.markaz_code,
+                    summary.markaz_code.toLowerCase(),
                     summary,
                 ]),
             ),
@@ -237,9 +241,10 @@ export function RiskLeafletMap({
                             style={{color: "#ffffff", weight: 1.25, fillColor: "#94a3b8", fillOpacity: 0.01, fill: true}}
                         />
                     ) : markazShapes.features.map((feature) => {
-                        const summary = summaryByMarkaz.get(feature.properties.code);
+                        const summary = summaryByMarkaz.get(feature.properties.code.toLowerCase());
                         const meanValue = summary?.mean_value;
                         const hasValue = meanValue != null && Number.isFinite(meanValue);
+                        const isHighlighted = highlightedMarkazCode?.toLowerCase() === feature.properties.code.toLowerCase();
                         return (
                             <GeoJSON
                                 key={`markaz-risk-${feature.properties.code}-${summary?.mean_value ?? "no-data"}`}
@@ -253,12 +258,19 @@ export function RiskLeafletMap({
                                     fill: true,
                                 }}
                             >
-                                <Tooltip sticky opacity={1} pane="tooltipPane" className="markaz-map-tooltip">
-                                    <strong>{feature.properties.name_en || feature.properties.name_ar}</strong>
+                                <Tooltip
+                                    sticky={!isHighlighted}
+                                    permanent={isHighlighted}
+                                    direction={isHighlighted ? "center" : "top"}
+                                    opacity={1}
+                                    pane="tooltipPane"
+                                    className="markaz-map-tooltip"
+                                >
+                                    <strong>{arabicLabels ? feature.properties.name_ar || feature.properties.name_en : feature.properties.name_en || feature.properties.name_ar}</strong>
                                     <br />
                                     {hasValue && summary && meanValue != null
-                                        ? <>{meanValue.toFixed(2)} · {summary.risk_label_en} · {summary.pixel_count} pixels</>
-                                        : "No raster data inside this Markaz"}
+                                        ? <>{meanValue.toFixed(2)} · {arabicLabels ? summary.risk_label_ar : summary.risk_label_en} · {summary.pixel_count} {arabicLabels ? "بكسل" : "pixels"}</>
+                                        : arabicLabels ? "لا توجد بيانات لهذه المنطقة" : "No raster data inside this Markaz"}
                                 </Tooltip>
                             </GeoJSON>
                         );
