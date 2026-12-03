@@ -16,7 +16,6 @@ import {FloodStructureMarkers} from "@/components/risk-map-components/FloodStruc
 import type {CoastalStructureCollection} from "@/lib/geo/coastal-structures";
 import type {FloodStructureCollection} from "@/lib/geo/flood-structures";
 import type {CoastalSea} from "@/lib/risk-map-data";
-import {EGYPT_BOUNDS} from "@/lib/geo/egypt-outline";
 
 const comparisonMapGroups = new Map<string, Set<LeafletMap>>();
 
@@ -57,14 +56,12 @@ function FocusCoastalSea({
     const map = useMap();
 
     useEffect(() => {
-        if (selectedBounds?.isValid()) return;
+        if (selectedBounds?.isValid() || sea === null) return;
         const bounds = sea === "mediterranean"
             ? latLngBounds([[29.65, 24.5], [32.45, 34.8]])
-            : sea === "red-sea"
-                ? latLngBounds([[21.7, 32.5], [30.1, 37.5]])
-                : latLngBounds(EGYPT_BOUNDS);
+            : latLngBounds([[21.7, 32.5], [30.1, 37.5]]);
 
-        map.fitBounds(bounds, {padding: [24, 24], maxZoom: sea ? 8 : 6});
+        map.fitBounds(bounds, {padding: [24, 24], maxZoom: 8, animate: false});
     }, [map, sea, selectedBounds]);
 
     return null;
@@ -81,7 +78,7 @@ function LockToSelectedArea({bounds}: {bounds: LatLngBounds}) {
             map.setMinZoom(map.getBoundsZoom(limitBounds, false));
         };
         applyLimit();
-        map.fitBounds(bounds, {padding: [24, 24], maxZoom: 10});
+        map.fitBounds(bounds, {padding: [24, 24], maxZoom: 10, animate: false});
         map.on("resize", applyLimit);
         return () => {
             map.off("resize", applyLimit);
@@ -109,10 +106,12 @@ export function RiskLeafletMap({
     basemaps,
     showBlack,
     showPng,
+    rasterOpacity = 0.8,
     markazShapes,
     markazRiskSummaries,
-    highlightedMarkazCode,
+    selectedMarkazCode,
     arabicLabels = false,
+    onMarkazClick,
     showWaveStructures = false,
     showFloodStructures = false,
     coastalSea = null,
@@ -125,10 +124,12 @@ export function RiskLeafletMap({
     basemaps: Basemap[];
     showBlack: boolean;
     showPng: boolean;
+    rasterOpacity?: number;
     markazShapes?: MarkazFeatureCollection;
     markazRiskSummaries?: RiskMarkazSummary[];
-    highlightedMarkazCode?: string;
+    selectedMarkazCode?: string;
     arabicLabels?: boolean;
+    onMarkazClick?: (code: string) => void;
     showWaveStructures?: boolean;
     showFloodStructures?: boolean;
     coastalSea?: CoastalSea | null;
@@ -213,7 +214,8 @@ export function RiskLeafletMap({
                                 key={layer.id}
                                 url={layer.preview_url}
                                 bounds={layer.leaflet_bounds}
-                                opacity={0.8}
+                                className="risk-raster-pixels"
+                                opacity={rasterOpacity}
                                 zIndex={10}
                                 eventHandlers={{error: () => onRasterError?.()}}
                             />
@@ -235,21 +237,58 @@ export function RiskLeafletMap({
             {markazShapes?.features.length ? (
                 <Pane name="selected-markaz-boundaries" style={{zIndex: 565}}>
                     {markazRiskSummaries === undefined ? (
-                        <GeoJSON
-                            data={markazShapes}
-                            interactive={false}
-                            style={{color: "#ffffff", weight: 1.25, fillColor: "#94a3b8", fillOpacity: 0.01, fill: true}}
-                        />
+                        markazShapes.features.map((feature) => {
+                            const isSelected = selectedMarkazCode?.toLowerCase() === feature.properties.code.toLowerCase();
+                            return (
+                                <GeoJSON
+                                    key={`markaz-boundary-${feature.properties.code}`}
+                                    data={feature}
+                                    interactive={Boolean(onMarkazClick)}
+                                    eventHandlers={onMarkazClick ? {
+                                        click: () => onMarkazClick(feature.properties.code),
+                                    } : undefined}
+                                    style={{
+                                        color: isSelected ? "#facc15" : "#ffffff",
+                                        weight: isSelected ? 3 : 1.25,
+                                        fillColor: isSelected ? "#facc15" : "#94a3b8",
+                                        fillOpacity: isSelected ? 0.06 : 0.01,
+                                        fill: true,
+                                    }}
+                                >
+                                    {onMarkazClick && (
+                                        <Tooltip
+                                            sticky={!isSelected}
+                                            permanent={isSelected}
+                                            direction={isSelected ? "center" : "top"}
+                                            opacity={1}
+                                            pane="tooltipPane"
+                                            className="markaz-map-tooltip"
+                                        >
+                                            <strong>{arabicLabels ? feature.properties.name_ar || feature.properties.name_en : feature.properties.name_en || feature.properties.name_ar}</strong>
+                                            {isSelected && (
+                                                <>
+                                                    <br />
+                                                    {arabicLabels ? "بكسلات الراستر الأصلية داخل المركز" : "Original raster pixels inside this Markaz"}
+                                                </>
+                                            )}
+                                        </Tooltip>
+                                    )}
+                                </GeoJSON>
+                            );
+                        })
                     ) : markazShapes.features.map((feature) => {
                         const summary = summaryByMarkaz.get(feature.properties.code.toLowerCase());
                         const meanValue = summary?.mean_value;
                         const hasValue = meanValue != null && Number.isFinite(meanValue);
-                        const isHighlighted = highlightedMarkazCode?.toLowerCase() === feature.properties.code.toLowerCase();
+                        const isHighlighted = selectedMarkazCode?.toLowerCase() === feature.properties.code.toLowerCase();
                         return (
                             <GeoJSON
                                 key={`markaz-risk-${feature.properties.code}-${summary?.mean_value ?? "no-data"}`}
                                 data={feature}
                                 interactive
+                                eventHandlers={onMarkazClick ? {
+                                    click: () => onMarkazClick(feature.properties.code),
+                                } : undefined}
                                 style={{
                                     color: "#ffffff",
                                     weight: 1.25,

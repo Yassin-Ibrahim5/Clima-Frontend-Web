@@ -113,8 +113,18 @@ export const getRiskLayer = (layerId: number, signal?: AbortSignal) =>
  * base URL so it works through the Next.js proxy (the API's `preview_url`
  * is an absolute http://localhost:8000 URL).
  */
-export const getRiskLayerPreviewUrl = (layerId: number, range?: {min: number; max: number}) => {
-  const query = range ? `?vmin=${encodeURIComponent(range.min)}&vmax=${encodeURIComponent(range.max)}` : "";
+export const getRiskLayerPreviewUrl = (
+  layerId: number,
+  range?: {min: number; max: number},
+  options?: {pixelDetail?: boolean},
+) => {
+  const params = new URLSearchParams();
+  if (range) {
+    params.set("vmin", String(range.min));
+    params.set("vmax", String(range.max));
+  }
+  if (options?.pixelDetail) params.set("pixel_detail", "true");
+  const query = params.size ? `?${params.toString()}` : "";
   return `${api.defaults.baseURL}/risk-rasters/layer/${layerId}/preview.png${query}`;
 };
 

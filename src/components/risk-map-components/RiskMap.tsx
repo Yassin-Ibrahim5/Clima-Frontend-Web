@@ -13,11 +13,12 @@ import {
 import {useMutation, useQuery} from "@tanstack/react-query";
 import {type FormEvent, useMemo, useState} from "react";
 import dynamic from "next/dynamic";
+import {Dialog} from "@base-ui/react/dialog";
 import type {RiskLayersParams} from "@/lib/api";
 import {PageHeader} from "@/components/shared-components/PageHeader";
 import {ActionButton} from "@/components/shared-components/ActionButton";
 import { GovernorateRiskOverview } from "@/components/risk-map-components/GovernorateRiskOverview";
-import {Download} from "lucide-react";
+import {Download, X} from "lucide-react";
 import {FiltersPanel} from "@/components/risk-map-components/FiltersPanel";
 import {ProfileCard} from "@/components/shared-components/ProfileCard";
 import {FilterSelect} from "@/components/shared-components/FilterSelect";
@@ -38,6 +39,7 @@ import {
     ROOT_SECTORS_QUERY_KEY,
     getRiskGovernorateSummaries,
     getRiskMarkazSummaries,
+    getRiskLayerPreviewUrl,
 } from "@/lib/api/risk-rasters";
 
 const ALL_EGYPT = "__all_egypt__";
@@ -78,6 +80,7 @@ export default function RiskMap() {
     });
     const [selectedGovernorate, setSelectedGovernorate] = useState(ALL_EGYPT);
     const [selectedMarkaz, setSelectedMarkaz] = useState(NO_MARKAZ);
+    const [activeMarkazCode, setActiveMarkazCode] = useState<string | null>(null);
     const selectedGovernorateCode = selectedGovernorate === ALL_EGYPT || ALL_EGYPT_CODES.has(selectedGovernorate.toLowerCase())
         ? ""
         : selectedGovernorate;
@@ -306,6 +309,7 @@ export default function RiskMap() {
         if (id === "governorate") {
             setSelectedGovernorate(!value || ALL_EGYPT_CODES.has(value.toLowerCase()) ? ALL_EGYPT : value);
             setSelectedMarkaz(NO_MARKAZ);
+            setActiveMarkazCode(null);
             return;
         }
         if (id === "markaz") setSelectedMarkaz(value ?? "");
@@ -369,19 +373,33 @@ export default function RiskMap() {
             displayedLayer?.id,
             selectedGovernorateCode,
         ],
-        queryFn: ({signal}) => {
-            if (!displayedLayer || !selectedGovernorateCode) {
-                throw new Error("Select a risk layer and governorate before loading Markaz values.");
-            }
-            return getRiskMarkazSummaries(
-                displayedLayer.id,
-                selectedGovernorateCode,
-                signal,
-            );
-        },
-        enabled: displayedLayer !== undefined && selectedGovernorateCode.length > 0,
+        queryFn: ({signal}) => getRiskMarkazSummaries(
+            displayedLayer!.id,
+            selectedGovernorateCode,
+            signal,
+        ),
+        enabled: Boolean(displayedLayer?.id && selectedGovernorateCode),
         staleTime: 5 * 60 * 1000,
     });
+    const activeMarkazShapes = useMemo<MarkazFeatureCollection | undefined>(() => {
+        const shapes = markazShapesQuery.data;
+        if (!activeMarkazCode || !shapes) return undefined;
+        const feature = shapes.features.find(
+            (item) => item.properties.code.toLowerCase() === activeMarkazCode.toLowerCase(),
+        );
+        return feature ? {...shapes, features: [feature]} : undefined;
+    }, [activeMarkazCode, markazShapesQuery.data]);
+    const markazPixelLayers = useMemo(
+        () => displayedLayer ? [{
+            ...displayedLayer,
+            preview_url: getRiskLayerPreviewUrl(
+                displayedLayer.id,
+                undefined,
+                {pixelDetail: true},
+            ),
+        }] : [],
+        [displayedLayer],
+    );
     const governorateOptions = [
         {value: ALL_EGYPT, label: "Whole Country (Egypt)"},
         ...(governoratesQuery.data ?? []).filter((governorate) => !ALL_EGYPT_CODES.has(governorate.code.toLowerCase())).map((governorate) => ({
@@ -410,6 +428,11 @@ export default function RiskMap() {
             disabled: !selectedGovernorateCode || markazShapesQuery.isPending || markazShapesQuery.isError || markazOptions.length === 0,
         },
     ];
+    const activeMarkazName = activeMarkazShapes?.features[0]
+        ? locale === "ar"
+            ? activeMarkazShapes.features[0].properties.name_ar || activeMarkazShapes.features[0].properties.name_en
+            : activeMarkazShapes.features[0].properties.name_en || activeMarkazShapes.features[0].properties.name_ar
+        : activeMarkazCode ?? "";
 
     return (
         <main
@@ -564,8 +587,9 @@ export default function RiskMap() {
                             layers={displayedLayers}
                             markazShapes={displayedGeographyShapes}
                             markazRiskSummaries={markazSummariesQuery.data?.results}
-                            highlightedMarkazCode={selectedMarkaz === NO_MARKAZ ? undefined : selectedMarkaz}
+                            selectedMarkazCode={selectedMarkaz === NO_MARKAZ ? undefined : selectedMarkaz}
                             arabicLabels={locale === "ar"}
+                            onMarkazClick={setActiveMarkazCode}
                             basemaps={mapLayers.filter(
                                 (layer): layer is Basemap => layer === "osm" || layer === "satellite",
                             )}
@@ -702,6 +726,63 @@ export default function RiskMap() {
                     )}
                 </aside>
             </div>
+            <Dialog.Root
+                open={activeMarkazCode !== null}
+                onOpenChange={(open) => {
+                    if (!open) setActiveMarkazCode(null);
+                }}
+            >
+                <Dialog.Portal>
+                    <Dialog.Backdrop className="fixed inset-0 z-[1100] bg-black/60" />
+                    <Dialog.Popup className="fixed left-1/2 top-1/2 z-[1101] flex max-h-[92vh] w-[min(96vw,1100px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl outline-none sm:p-6">
+                        <header className="flex items-start justify-between gap-4">
+                            <div>
+                                <Dialog.Title className="text-lg font-semibold text-gray-900">
+                                    {locale === "ar" ? `بكسلات المخاطر — ${activeMarkazName}` : `Risk raster pixels — ${activeMarkazName}`}
+                                </Dialog.Title>
+                                <Dialog.Description className="mt-1 text-sm text-gray-600">
+                                    {locale === "ar"
+                                        ? "عرض بكسلات ملف TIFF داخل حدود المركز المحدد. متوسط المركز يظل ظاهرًا على الخريطة الرئيسية."
+                                        : "TIFF raster pixels clipped to this Markaz boundary. The governorate map keeps showing each Markaz average."}
+                                </Dialog.Description>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setActiveMarkazCode(null)}
+                                aria-label={locale === "ar" ? "إغلاق" : "Close"}
+                                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                            >
+                                <X className="size-5" aria-hidden="true" />
+                            </button>
+                        </header>
+                        <div className="relative isolate h-[min(68vh,640px)] min-h-[280px] overflow-hidden rounded-xl bg-black">
+                            <RiskLeafletMap
+                                layers={markazPixelLayers}
+                                markazShapes={activeMarkazShapes}
+                                selectedMarkazCode={activeMarkazCode ?? undefined}
+                                arabicLabels={locale === "ar"}
+                                basemaps={["osm"]}
+                                showBlack={false}
+                                showPng={displayedLayer !== undefined}
+                                rasterOpacity={1}
+                            />
+                            {!displayedLayer && (
+                                <div className="pointer-events-none absolute inset-x-3 bottom-4 z-[1000] rounded-lg bg-white/90 px-4 py-2 text-sm text-gray-800 shadow" role="status">
+                                    {locale === "ar"
+                                        ? "اختر بيانات المخاطر واضغط تحديث لعرض البكسلات."
+                                        : "Select and update risk filters to display raster pixels."}
+                                </div>
+                            )}
+                        </div>
+                        {displayedLayer && (
+                            <MapLegend
+                                title={getRiskLayerLegendTitle(displayedLayer)}
+                                items={getRiskLayerLegend(displayedLayer)}
+                            />
+                        )}
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
         </main>
     );
 }

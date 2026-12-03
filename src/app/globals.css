@@ -146,6 +146,11 @@
     box-shadow: 0 4px 14px rgb(15 23 42 / 22%) !important;
 }
 
+.leaflet-image-layer.risk-raster-pixels {
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+}
+
 html[dir="rtl"] body,
 html[dir="rtl"] input,
 html[dir="rtl"] textarea,
