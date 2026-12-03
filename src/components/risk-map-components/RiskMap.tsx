@@ -1,5 +1,6 @@
 "use client";
 
+import type {MarkazFeatureCollection, Governorate} from "@/lib/api";
 import type {SectorOption} from "@/lib/risk-map-data";
 import {
     FILTERS,
@@ -10,7 +11,7 @@ import {
     SECTORS,
 } from "@/lib/risk-map-data";
 import {useMutation, useQuery} from "@tanstack/react-query";
-import {type FormEvent, useState} from "react";
+import {type FormEvent, useMemo, useState} from "react";
 import dynamic from "next/dynamic";
 import type {RiskLayersParams} from "@/lib/api";
 import {PageHeader} from "@/components/shared-components/PageHeader";
@@ -18,6 +19,8 @@ import {ActionButton} from "@/components/shared-components/ActionButton";
 import { GovernorateRiskOverview } from "@/components/risk-map-components/GovernorateRiskOverview";
 import {Download} from "lucide-react";
 import {FiltersPanel} from "@/components/risk-map-components/FiltersPanel";
+import {ProfileCard} from "@/components/shared-components/ProfileCard";
+import {FilterSelect} from "@/components/shared-components/FilterSelect";
 import {LayerPicker} from "@/components/climate-map-components/LayerPicker";
 import {MapLegend} from "@/components/shared-components/MapLegend";
 import {ErrorNotice} from "@/components/shared-components/QueryStatus";
@@ -25,6 +28,8 @@ import type {Basemap} from "@/lib/geo/basemaps";
 import type {CoastalStructureCollection} from "@/lib/geo/coastal-structures";
 import type {FloodStructureCollection} from "@/lib/geo/flood-structures";
 import {useLocale} from "@/components/shared-components/locale-provider";
+import {getGovernorates} from "@/lib/api/geography";
+import {useMarkazShapes} from "@/hooks/use-markaz-climate";
 import {
     getAvailableYearInSubSector,
     getAvailableRiskScenarios,
@@ -33,6 +38,10 @@ import {
     ROOT_SECTORS_QUERY_KEY,
     getRiskGovernorateSummaries,
 } from "@/lib/api/risk-rasters";
+
+const ALL_EGYPT = "__all_egypt__";
+const NO_MARKAZ = "__no_markaz__";
+const ALL_EGYPT_CODES = new Set(["all", "all_egypt"]);
 
 const RiskLeafletMap = dynamic(
     () =>
@@ -60,7 +69,25 @@ const RISK_MAP_LAYERS: {id: RiskMapLayer; label: string}[] = [
 ];
 
 export default function RiskMap() {
-    const {t} = useLocale();
+    const {t, locale} = useLocale();
+    const governoratesQuery = useQuery<Governorate[]>({
+        queryKey: ["geo", "governorates"],
+        queryFn: ({signal}) => getGovernorates(signal),
+        staleTime: Infinity,
+    });
+    const [selectedGovernorate, setSelectedGovernorate] = useState(ALL_EGYPT);
+    const [selectedMarkaz, setSelectedMarkaz] = useState(NO_MARKAZ);
+    const selectedGovernorateCode = selectedGovernorate === ALL_EGYPT || ALL_EGYPT_CODES.has(selectedGovernorate.toLowerCase())
+        ? ""
+        : selectedGovernorate;
+    const markazShapesQuery = useMarkazShapes(selectedGovernorateCode);
+    const displayedGeographyShapes = useMemo<MarkazFeatureCollection | undefined>(() => {
+        const shapes = markazShapesQuery.data;
+        if (!selectedGovernorateCode || !shapes) return undefined;
+        return selectedMarkaz && selectedMarkaz !== NO_MARKAZ
+            ? {...shapes, features: shapes.features.filter((feature) => feature.properties.code === selectedMarkaz)}
+            : shapes;
+    }, [markazShapesQuery.data, selectedGovernorateCode, selectedMarkaz]);
     const sectorsQuery = useQuery({
         queryKey: ROOT_SECTORS_QUERY_KEY,
         queryFn: ({signal}) => getRootSectors(signal),
@@ -274,6 +301,15 @@ export default function RiskMap() {
         });
     };
 
+    const handleGeographyChange = (id: string, value: string | null) => {
+        if (id === "governorate") {
+            setSelectedGovernorate(!value || ALL_EGYPT_CODES.has(value.toLowerCase()) ? ALL_EGYPT : value);
+            setSelectedMarkaz(NO_MARKAZ);
+            return;
+        }
+        if (id === "markaz") setSelectedMarkaz(value ?? "");
+    };
+
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!selectedSector) {
@@ -325,10 +361,34 @@ export default function RiskMap() {
   staleTime: 5 * 60 * 1000,
   
 });
-console.log("Governorates:", summariesQuery.data?.count);
-console.log("Results:", summariesQuery.data?.results);
-console.log("Loading:", summariesQuery.isLoading);
-console.log("Error:", summariesQuery.error);
+    const governorateOptions = [
+        {value: ALL_EGYPT, label: "Whole Country (Egypt)"},
+        ...(governoratesQuery.data ?? []).filter((governorate) => !ALL_EGYPT_CODES.has(governorate.code.toLowerCase())).map((governorate) => ({
+            value: governorate.code,
+            label: locale === "ar" ? governorate.name_ar : locale === "fr" ? governorate.name_fr || governorate.name_en : governorate.name_en,
+        })),
+    ];
+    const markazOptions = [
+        {value: NO_MARKAZ, label: "No Markaz"},
+        ...(markazShapesQuery.data?.features ?? []).map((feature) => ({
+            value: feature.properties.code,
+            label: locale === "ar" ? feature.properties.name_ar : feature.properties.name_en,
+        })),
+    ];
+    const geographyFilters = [
+        {
+            id: "governorate",
+            label: governoratesQuery.isFetching ? "Geographical area (loading...)" : "Geographical area",
+            options: governorateOptions,
+            disabled: governoratesQuery.isPending || governoratesQuery.isError,
+        },
+        {
+            id: "markaz",
+            label: markazShapesQuery.isFetching ? "Markaz (loading...)" : "Markaz",
+            options: markazOptions,
+            disabled: !selectedGovernorateCode || markazShapesQuery.isPending || markazShapesQuery.isError || markazOptions.length === 0,
+        },
+    ];
 
     return (
         <main
@@ -386,6 +446,9 @@ console.log("Error:", summariesQuery.error);
                 />
             )}
 
+            {governoratesQuery.isError && <ErrorNotice error={governoratesQuery.error} onRetry={() => void governoratesQuery.refetch()} />}
+            {selectedGovernorateCode && markazShapesQuery.isError && <ErrorNotice error={markazShapesQuery.error} onRetry={() => void markazShapesQuery.refetch()} />}
+
             {sectorsQuery.isPending && (
                 <p
                     className="mt-4 text-sm text-gray-700"
@@ -398,6 +461,30 @@ console.log("Error:", summariesQuery.error);
 
             <div className="mt-10 flex flex-col gap-6 xl:flex-row xl:items-start xl:gap-11">
                 <section className="min-w-0 flex-1" aria-label={`Risk Map`}>
+                    <ProfileCard
+                        variant="info"
+                        title="Geographical Selection"
+                        className="mb-5 gap-4 px-5 py-5 sm:px-6"
+                        titleClassName="font-medium"
+                    >
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="Geographical filters">
+                            {geographyFilters.map((filter) => (
+                                <FilterSelect
+                                    key={filter.id}
+                                    {...filter}
+                                    options={filter.options ?? []}
+                                    value={filter.id === "governorate" ? selectedGovernorate : selectedMarkaz}
+                                    onValueChange={handleGeographyChange}
+                                    triggerClassName="text-sm"
+                                />
+                            ))}
+                            {selectedGovernorateCode && markazShapesQuery.isSuccess && markazOptions.length === 0 && (
+                                <p className="text-xs text-amber-800 sm:col-span-2" role="status">
+                                    No Markaz boundary data is available for this governorate.
+                                </p>
+                            )}
+                        </div>
+                    </ProfileCard>
                     {layersMutation.data && (
                         <p className="mb-3 text-sm text-gray-800" role="status">
                             {layersMutation.data.count} risk layer
@@ -454,6 +541,7 @@ console.log("Error:", summariesQuery.error);
                     <div className="relative isolate aspect-800/555 w-full overflow-hidden rounded-2xl bg-black">
                         <RiskLeafletMap
                             layers={displayedLayers}
+                            markazShapes={displayedGeographyShapes}
                             basemaps={mapLayers.filter(
                                 (layer): layer is Basemap => layer === "osm" || layer === "satellite",
                             )}
@@ -465,6 +553,21 @@ console.log("Error:", summariesQuery.error);
                             waveStructures={waveStructuresQuery.data}
                             floodStructures={floodStructuresQuery.data}
                         />
+                        {selectedGovernorateCode && markazShapesQuery.isPending && (
+                            <div className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/65 text-sm text-gray-800" role="status">
+                                Loading selected area boundaries…
+                            </div>
+                        )}
+                        {selectedGovernorateCode && markazShapesQuery.isError && (
+                            <div className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/75 px-4 text-center text-sm text-red-800" role="alert">
+                                Could not load this area’s boundaries, so the risk map is not filtered to the selected area.
+                            </div>
+                        )}
+                        {selectedGovernorateCode && markazShapesQuery.isSuccess && displayedGeographyShapes?.features.length === 0 && (
+                            <div className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/65 text-sm text-gray-800" role="status">
+                                No boundary is available for this selected area.
+                            </div>
+                        )}
                         {layersMutation.isPending && (
                             <div
                                 className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-white/45 text-sm text-gray-800"
