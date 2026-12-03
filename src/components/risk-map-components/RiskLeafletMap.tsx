@@ -16,6 +16,7 @@ import {FloodStructureMarkers} from "@/components/risk-map-components/FloodStruc
 import type {CoastalStructureCollection} from "@/lib/geo/coastal-structures";
 import type {FloodStructureCollection} from "@/lib/geo/flood-structures";
 import type {CoastalSea} from "@/lib/risk-map-data";
+import {EGYPT_BOUNDS} from "@/lib/geo/egypt-outline";
 
 const comparisonMapGroups = new Map<string, Set<LeafletMap>>();
 
@@ -56,12 +57,12 @@ function FocusCoastalSea({
     const map = useMap();
 
     useEffect(() => {
-        if (sea === null && selectedBounds?.isValid()) return;
+        if (selectedBounds?.isValid()) return;
         const bounds = sea === "mediterranean"
             ? latLngBounds([[29.65, 24.5], [32.45, 34.8]])
             : sea === "red-sea"
                 ? latLngBounds([[21.7, 32.5], [30.1, 37.5]])
-                : latLngBounds(MAP_SCOPE_BOUNDS);
+                : latLngBounds(EGYPT_BOUNDS);
 
         map.fitBounds(bounds, {padding: [24, 24], maxZoom: sea ? 8 : 6});
     }, [map, sea, selectedBounds]);
@@ -69,7 +70,7 @@ function FocusCoastalSea({
     return null;
 }
 
-function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
+function LockToSelectedArea({bounds}: {bounds: LatLngBounds}) {
     const map = useMap();
 
     useEffect(() => {
@@ -82,7 +83,11 @@ function LockToSelectedGovernorate({bounds}: {bounds: LatLngBounds}) {
         applyLimit();
         map.fitBounds(bounds, {padding: [24, 24], maxZoom: 10});
         map.on("resize", applyLimit);
-        return () => { map.off("resize", applyLimit); };
+        return () => {
+            map.off("resize", applyLimit);
+            map.setMaxBounds(latLngBounds(MAP_SCOPE_BOUNDS).pad(0.05));
+            map.setMinZoom(0);
+        };
     }, [map, bounds]);
 
     return null;
@@ -162,6 +167,7 @@ export function RiskLeafletMap({
             key={mountId}
             center={MAP_SCOPE_CENTER}
             zoom={6}
+            preferCanvas
             maxBoundsViscosity={1}
             scrollWheelZoom
             className="h-full w-full bg-black"
@@ -178,7 +184,7 @@ export function RiskLeafletMap({
                 />
             ))}
             {selectedBounds?.isValid() ? (
-                <LockToSelectedGovernorate bounds={selectedBounds}/>
+                <LockToSelectedArea bounds={selectedBounds}/>
             ) : (
                 <LockToMapScope/>
             )}
@@ -218,13 +224,19 @@ export function RiskLeafletMap({
                 <FloodStructureMarkers data={floodStructures}/>
             ) : null}
             {outsideMask && (
-                <Pane name="selected-governorate-mask" style={{zIndex: 560}}>
+                <Pane name="selected-geography-mask" style={{zIndex: 560}}>
                     <GeoJSON data={outsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />
                 </Pane>
             )}
             {markazShapes?.features.length ? (
                 <Pane name="selected-markaz-boundaries" style={{zIndex: 565}}>
-                    {markazShapes.features.map((feature) => {
+                    {markazRiskSummaries === undefined ? (
+                        <GeoJSON
+                            data={markazShapes}
+                            interactive={false}
+                            style={{color: "#ffffff", weight: 1.25, fillColor: "#94a3b8", fillOpacity: 0.01, fill: true}}
+                        />
+                    ) : markazShapes.features.map((feature) => {
                         const summary = summaryByMarkaz.get(feature.properties.code);
                         const meanValue = summary?.mean_value;
                         const hasValue = meanValue != null && Number.isFinite(meanValue);
