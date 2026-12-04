@@ -300,17 +300,10 @@ export default function ClimateProfile() {
                     </section>
 
                 </div>)}
-            {submitted && (
-                <section className="mt-8 grid gap-5" aria-label={t("Risk map by Markaz")}>
-                    <div>
-                        <h2 className="text-xl font-normal leading-8 text-foreground">{t("Risk map by district")}</h2>
-                        <p className="mt-1 text-sm text-muted-foreground">{t("Risk values remain raster based, with Markaz boundaries for district context.")}</p>
-                    </div>
-                    {markazShapes.isError && <ErrorNotice error={markazShapes.error} onRetry={() => void markazShapes.refetch()} />}
-                    {markazShapes.data && <ProfileRiskMap shapes={markazShapes.data} governorateCode={submitted.governorate} />}
-                    {markazShapes.isPending && <p role="status" className="text-sm text-gray-600">{t("Loading Markaz boundaries…")}</p>}
-                </section>
-            )}
+            <ProfileRiskMap
+                governorates={reference.data ? toGovernorateOptions(reference.data, locale).filter(({value}) => value !== "all_egypt") : []}
+                defaultGovernorate={submitted?.governorate === "all_egypt" ? "" : submitted?.governorate ?? ""}
+            />
         </main>
     );
 }

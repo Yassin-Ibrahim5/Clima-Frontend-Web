@@ -14,9 +14,16 @@ import type {
   RiskGovernorateSummariesResponse,
   RiskMarkazSummariesResponse,
   RiskComparisonResponse,
+  GovernorateRiskProfileResponse,
   rootSectorResponse,
   sectorChildrenResponse,
 } from "./types";
+
+export const getGovernorateRiskYears = (governorate: string, signal?: AbortSignal) =>
+  get<AvailableSubsectorYearsResponse>("/profiles/governorate-risk/years/", { governorate }, signal);
+
+export const getGovernorateRiskProfile = (governorate: string, year: number, signal?: AbortSignal) =>
+  get<GovernorateRiskProfileResponse>("/profiles/governorate-risk/", { governorate, year }, signal);
 
 export const compareRiskLayers = (layerIds: [number, number], signal?: AbortSignal) =>
   api.post<RiskComparisonResponse>("/risk-rasters/compare/", {layer_ids: layerIds}, {signal}).then((response) => response.data);

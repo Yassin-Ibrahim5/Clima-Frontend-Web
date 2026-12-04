@@ -5,6 +5,7 @@ import {useEffect, useMemo, useState} from "react";
 import {GeoJSON, ImageOverlay, MapContainer, Pane, Rectangle, TileLayer, Tooltip, useMap} from "react-leaflet";
 import type {LatLngBounds} from "leaflet";
 import type {Map as LeafletMap} from "leaflet";
+import type {Feature, MultiPolygon, Polygon} from "geojson";
 import {geoJSON as leafletGeoJSON, latLngBounds} from "leaflet";
 import type {MarkazFeatureCollection, RiskLayerSummary, RiskMarkazSummary} from "@/lib/api";
 import {BASEMAPS, type Basemap} from "@/lib/geo/basemaps";
@@ -90,6 +91,19 @@ function LockToSelectedArea({bounds}: {bounds: LatLngBounds}) {
     return null;
 }
 
+function FitGovernorate({bounds}: {bounds: LatLngBounds}) {
+    const map = useMap();
+
+    useEffect(() => {
+        const fit = () => { map.fitBounds(bounds, {padding: [24, 24], maxZoom: 10, animate: false}); };
+        fit();
+        map.on("resize", fit);
+        return () => { map.off("resize", fit); };
+    }, [map, bounds]);
+
+    return null;
+}
+
 function KeepTooltipsOnTop() {
     const map = useMap();
 
@@ -107,6 +121,8 @@ export function RiskLeafletMap({
     showBlack,
     showPng,
     rasterOpacity = 0.8,
+    layerOpacities,
+    governorateBoundary,
     markazShapes,
     markazRiskSummaries,
     selectedMarkazCode,
@@ -125,6 +141,8 @@ export function RiskLeafletMap({
     showBlack: boolean;
     showPng: boolean;
     rasterOpacity?: number;
+    layerOpacities?: Readonly<Record<number, number>>;
+    governorateBoundary?: Feature<Polygon | MultiPolygon>;
     markazShapes?: MarkazFeatureCollection;
     markazRiskSummaries?: RiskMarkazSummary[];
     selectedMarkazCode?: string;
@@ -136,16 +154,20 @@ export function RiskLeafletMap({
     waveStructures?: CoastalStructureCollection;
     floodStructures?: FloodStructureCollection;
     syncGroup?: string;
-    onRasterError?: () => void;
+    onRasterError?: (layerId: number) => void;
 }) {
     const [mountId, setMountId] = useState<number | null>(null);
+    const selectedArea = governorateBoundary ?? markazShapes;
     const selectedBounds = useMemo(
-        () => markazShapes?.features.length ? leafletGeoJSON(markazShapes).getBounds() : undefined,
-        [markazShapes],
+        () => selectedArea ? leafletGeoJSON(selectedArea).getBounds() : undefined,
+        [selectedArea],
     );
     const outsideMask = useMemo(
-        () => markazShapes ? buildMarkazOutsideMask(markazShapes) : null,
-        [markazShapes],
+        () => {
+            const shapes = governorateBoundary ? {type: "FeatureCollection" as const, features: [governorateBoundary]} : markazShapes;
+            return shapes ? buildMarkazOutsideMask(shapes) : null;
+        },
+        [governorateBoundary, markazShapes],
     );
     const summaryByMarkaz = useMemo(
         () =>
@@ -188,7 +210,12 @@ export function RiskLeafletMap({
                     opacity={basemap === "satellite" && blended ? 0.55 : 1}
                 />
             ))}
-            {selectedBounds?.isValid() ? (
+            {selectedBounds?.isValid() && governorateBoundary ? (
+                <>
+                    <LockToMapScope/>
+                    <FitGovernorate bounds={selectedBounds}/>
+                </>
+            ) : selectedBounds?.isValid() ? (
                 <LockToSelectedArea bounds={selectedBounds}/>
             ) : (
                 <LockToMapScope/>
@@ -215,9 +242,9 @@ export function RiskLeafletMap({
                                 url={layer.preview_url}
                                 bounds={layer.leaflet_bounds}
                                 className="risk-raster-pixels"
-                                opacity={rasterOpacity}
+                                opacity={layerOpacities?.[layer.id] ?? rasterOpacity}
                                 zIndex={10}
-                                eventHandlers={{error: () => onRasterError?.()}}
+                                eventHandlers={{error: () => onRasterError?.(layer.id)}}
                             />
                         ) : null,
                     )}
@@ -232,6 +259,11 @@ export function RiskLeafletMap({
             {outsideMask && (
                 <Pane name="selected-geography-mask" style={{zIndex: 560}}>
                     <GeoJSON data={outsideMask} interactive={false} style={{stroke: false, fillColor: "#EAF3EE", fillOpacity: 1, fillRule: "evenodd"}} />
+                </Pane>
+            )}
+            {governorateBoundary && (
+                <Pane name="selected-governorate-boundary" style={{zIndex: 562}}>
+                    <GeoJSON data={governorateBoundary} interactive={false} style={{color: "#065f46", weight: 2, fill: false}} />
                 </Pane>
             )}
             {markazShapes?.features.length ? (
