@@ -26,6 +26,8 @@ interface ProfileCardProps {
     variant?: keyof typeof VARIANTS;
     className?: string;
     titleClassName?: string;
+    titleParams?: Record<string, string | number>;
+    descriptionParams?: Record<string, string | number>;
     children: ReactNode;
 }
 
@@ -35,6 +37,8 @@ export function ProfileCard({
                                 variant = "chart",
                                 className,
                                 titleClassName,
+                                titleParams,
+                                descriptionParams,
                                 children
                             }: ProfileCardProps) {
     const {t} = useLocale();
@@ -53,10 +57,10 @@ export function ProfileCard({
                     aria-level={2}
                     className={cn("text-xl font-normal leading-8", v.title, titleClassName)}
                 >
-                    {t(title)}
+                    {t(title, titleParams)}
                 </CardTitle>
                 {description &&
-                    (<CardDescription className={v.description}>{t(description)}</CardDescription>)
+                    (<CardDescription className={v.description}>{t(description, descriptionParams)}</CardDescription>)
                 }
             </CardHeader>
             <CardContent className={"px-0"}>{children}</CardContent>

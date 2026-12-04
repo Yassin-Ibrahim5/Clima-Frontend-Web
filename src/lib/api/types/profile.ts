@@ -46,6 +46,8 @@ export interface ProfileSummary {
 export interface ProfileComparisonRow {
     code: string;
     name_en: string;
+    name_ar?: string;
+    name_fr?: string;
     unit: string;
     baseline_value: number | null;
     future_value: number | null;

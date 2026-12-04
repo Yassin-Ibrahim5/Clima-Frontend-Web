@@ -17,45 +17,15 @@ export type ProfileFilters = {
     scenario: string;
 };
 
-export type PeriodsState = {
-    reference: { from: string; to: string };
-    projected: { from: string; to: string };
-};
-
-const REFERENCE_WINDOW_YEARS = 30;
-const PROJECTED_WINDOW_YEARS = 20;
-
-export function defaultPeriods(ranges: YearRanges): PeriodsState {
-    const refTo = ranges.historical.max;
-    const refFrom = Math.max(ranges.historical.min, refTo - (REFERENCE_WINDOW_YEARS - 1));
-    const mid = Math.round((ranges.future.min + ranges.future.max) / 2);
-
-
-    const projTo = Math.min(ranges.future.max, mid + PROJECTED_WINDOW_YEARS / 2 - 1);
-    const projFrom = Math.max(ranges.future.min, projTo - (PROJECTED_WINDOW_YEARS - 1));
-
-    return {
-        reference: {from: refFrom.toString(), to: refTo.toString()},
-        projected: {from: projFrom.toString(), to: projTo.toString()},
-    }
-}
-
-
-/** Defaults from the API docs. */
-export const DEFAULT_PERIODS: PeriodsState = {
-    reference: {from: "2020", to: "2025"},
-    projected: {from: "2041", to: "2060"},
-};
-
-export function toProfileParams(f: ProfileFilters, p: PeriodsState): ProfileParams {
+export function toProfileParams(f: ProfileFilters, start: number, end: number): ProfileParams {
     return {
         governorate: f.governorate,
         variable: f.climateMetric,
         scenario: f.scenario,
-        baseline_start: Number(p.reference.from),
-        baseline_end: Number(p.reference.to),
-        future_start: Number(p.projected.from),
-        future_end: Number(p.projected.to),
+        baseline_start: start,
+        baseline_end: end,
+        future_start: start,
+        future_end: end,
     };
 }
 
@@ -110,18 +80,60 @@ const signed = (n: number | null | undefined, digits = 1) => {
 /** "20.3°C", "3.6 mm" — no space before ° or %. Renders "—" for null/undefined. */
 const withUnit = (n: number | null | undefined, unit: string, digits = 1) =>
     n == null ? "—" : /^[°%]/.test(unit) ? `${fmt(n, digits)}${unit}` : `${fmt(n, digits)} ${unit}`;
+export const formatProfileValue = withUnit;
+export const formatSignedProfileValue = (n: number | null | undefined, unit: string, digits = 1) =>
+    n == null ? "—" : `${signed(n, digits)}${/^[°%]/.test(unit) ? unit : ` ${unit}`}`;
 const pct = (base: number | null, future: number | null) =>
     base == null || future == null || base === 0
         ? "—"
         : `${signed(((future - base) / Math.abs(base)) * 100)}%`;
+
+export interface WindowAnnualPoint {
+    year: string;
+    value: number;
+    source: "observed" | "projected";
+}
+
+/** Build one five-year timeline, preferring observed values where both sources cover a year. */
+export function toWindowAnnualSeries(p: GovernorateProfile, start: number, end: number): WindowAnnualPoint[] {
+    const observed = new Map(p.annual_historical.map((point) => [point.year, point.value]));
+    const projected = new Map(p.annual_future.map((point) => [point.year, point.value]));
+    const points: WindowAnnualPoint[] = [];
+
+    for (let year = start; year <= end; year += 1) {
+        const observedValue = observed.get(year);
+        if (observedValue != null) {
+            points.push({year: String(year), value: observedValue, source: "observed"});
+            continue;
+        }
+        const projectedValue = projected.get(year);
+        if (projectedValue != null) points.push({year: String(year), value: projectedValue, source: "projected"});
+    }
+
+    return points;
+}
+
+export function summarizeWindow(points: WindowAnnualPoint[]) {
+    if (!points.length) {
+        return {average: null, change: null, percentChange: null, first: null, last: null};
+    }
+
+    const average = points.reduce((sum, point) => sum + point.value, 0) / points.length;
+    const first = points[0];
+    const last = points[points.length - 1];
+    const change = last.value - first.value;
+    const percentChange = first.value === 0 ? null : (change / Math.abs(first.value)) * 100;
+
+    return {average, change, percentChange, first, last};
+}
 
 // ---- Profile → UI props ----------------------------------------------------
 
 export const toMonthlySeries = (p: GovernorateProfile): MonthlyTemperature[] =>
     p.monthly.map((m) => ({
         month: MONTH_SHORT[m.month - 1] ?? String(m.month),
-        reference: m.baseline ?? 0,
-        projected: m.future ?? 0,
+        reference: m.baseline,
+        projected: m.future,
     }));
 
 export const toAnnualSeries = (p: GovernorateProfile): AnnualTemperature[] => {
