@@ -7,6 +7,8 @@ export type RiskClassificationBand = Record<string, unknown>;
 /** [west, south, east, north] */
 export type RiskBounds = [number, number, number, number];
 
+import type { MultiPolygon, Polygon } from "geojson";
+
 interface RiskLayerNames {
   id: number;
   sector_code: string;
@@ -16,9 +18,9 @@ interface RiskLayerNames {
   subsector_code: string;
   subsector_name_ar: string;
   subsector_name_en: string;
-  hazard_code: string;
-  hazard_name_ar: string;
-  hazard_name_en: string;
+  hazard_code: string | null;
+  hazard_name_ar: string | null;
+  hazard_name_en: string | null;
   year: number;
   scenario: string;
   /** e.g. "annual" | "monthly" */
@@ -277,4 +279,26 @@ export interface RiskMarkazSummariesResponse {
   count: number;
   cached: boolean;
   results: RiskMarkazSummary[];
+}
+
+export interface GovernorateRiskProfileResponse {
+  ok: true;
+  governorate: {
+    code: string;
+    name_en: string;
+    name_ar: string;
+    name_fr: string;
+    geometry: Polygon | MultiPolygon;
+    bounds: RiskBounds;
+  };
+  year: number;
+  count: number;
+  unavailable_layer_count: number;
+  risks: GovernorateProfileRisk[];
+}
+
+export interface GovernorateProfileRisk {
+  layer: RiskLayerSummary & { geotiff_url: string | null };
+  summary: RiskGovernorateSummary;
+  markaz_summaries: RiskMarkazSummary[];
 }

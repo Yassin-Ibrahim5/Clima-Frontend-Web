@@ -1,5 +1,5 @@
-import type {Feature, Polygon} from "geojson";
-import type {MarkazClimatePeriodPoint, MarkazFeatureCollection} from "@/lib/api/types/maps";
+import type {Feature, FeatureCollection, MultiPolygon, Polygon} from "geojson";
+import type {MarkazClimatePeriodPoint} from "@/lib/api/types/maps";
 import type { LegendItem } from "@/components/shared-components/MapLegend";
 import { CLASS_COLORS } from "@/lib/mappers/climate-map";
 
@@ -33,13 +33,13 @@ export function buildMarkazScale(points: MarkazClimatePeriodPoint[]) {
 export const markazValuesByCode = (points: MarkazClimatePeriodPoint[]) =>
     new Map(points.map((point) => [point.code, point]));
 
-/** Covers Egypt outside the selected governorate, leaving its Markaz polygons visible as holes. */
-export function buildMarkazOutsideMask(shapes: MarkazFeatureCollection): Feature<Polygon> | null {
+/** Covers Egypt outside the selected polygons. */
+export function buildMarkazOutsideMask(shapes: FeatureCollection<Polygon | MultiPolygon>): Feature<Polygon> | null {
     const selectedRings = shapes.features.flatMap((feature) => {
         const polygons = feature.geometry.type === "Polygon"
             ? [feature.geometry.coordinates]
             : feature.geometry.coordinates;
-        return polygons.map((polygon) => polygon[0]).filter((ring) => ring?.length >= 4);
+        return polygons.flat().filter((ring) => ring.length >= 4);
     });
     if (!selectedRings.length) return null;
 
